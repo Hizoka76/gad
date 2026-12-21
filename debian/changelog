@@ -1,3 +1,12 @@
+gad (0.4.0b-0~resolute) resolute; urgency=medium
+
+  * Effacer les lots terminés même si leur clé ou volume a été retiré.
+  * Conserver un lot au nettoyage impossible sans bloquer celui des autres.
+  * Clear finished jobs even when their USB key or volume has been removed.
+  * Keep a job whose cleanup fails without blocking the other jobs.
+
+ -- Terence Belleguic <hizo@free.fr>  Mon, 21 Dec 2026 15:33:32 +0100
+
 gad (0.4.0a-0~resolute) resolute; urgency=medium
 
   * Version 0.4.0 : fiabiliser copie, déplacement rapide, reprise et restauration.

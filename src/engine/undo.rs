@@ -854,10 +854,12 @@ pub(super) fn cleanup_staging(r: &Record) -> Result<(), String> {
 pub(super) fn discard(entry: &Entry) -> Result<(), String> {
     let Some(r) = &entry.undo else { return Ok(()) };
     if let Some(backup) = &r.backup {
-        if let Some(stamp) = &r.original {
-            stamp.volume(backup)?;
-        }
+        // Une sauvegarde absente, par exemple sur une clé retirée, n’a rien à supprimer :
+        // seul l’historique est oublié. Le volume n’est contrôlé qu’avant une suppression.
         if exists(backup) {
+            if let Some(stamp) = &r.original {
+                stamp.volume(backup)?;
+            }
             check_backup_file(backup, r)?;
             fs::remove_file(backup).map_err(|e| e.to_string())?;
         }

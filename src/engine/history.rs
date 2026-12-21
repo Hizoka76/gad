@@ -181,22 +181,32 @@ impl Engine {
                 .cloned()
                 .collect::<Vec<_>>()
         };
+        // Un lot inaccessible (volume démonté, sauvegarde modifiée) reste dans l’historique
+        // pour un nettoyage ultérieur, sans empêcher celui des autres lots.
+        let mut ids = std::collections::HashSet::new();
+        let mut failures = Vec::new();
         for job in &completed {
-            for entry in &job.entries {
-                undo::discard(entry)?;
+            match job.entries.iter().try_for_each(undo::discard) {
+                Ok(()) => {
+                    ids.insert(job.id);
+                }
+                Err(error) => failures.push((job.id, error)),
             }
         }
-        let ids = completed
-            .iter()
-            .map(|j| j.id)
-            .collect::<std::collections::HashSet<_>>();
-        self.shared
-            .state
-            .lock()
-            .unwrap()
-            .jobs
-            .retain(|j| !ids.contains(&j.id));
-        self.save()
+        {
+            let mut state = self.shared.state.lock().unwrap();
+            state.jobs.retain(|j| !ids.contains(&j.id));
+            for (id, error) in &failures {
+                if let Some(job) = state.jobs.iter_mut().find(|j| j.id == *id) {
+                    job.error = format!("Nettoyage incomplet : {error}");
+                }
+            }
+        }
+        self.save()?;
+        match failures.into_iter().next() {
+            Some((_, error)) => Err(error),
+            None => Ok(()),
+        }
     }
     /// Valide les résultats, recrée les dossiers source, restaure les fichiers
     /// puis nettoie les dossiers cible vides. Une sélection partielle garde ses voisins ;

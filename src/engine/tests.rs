@@ -738,6 +738,75 @@ fn clearing_history_releases_backups_without_changing_final_files() {
     assert_eq!(fs::read(&target).unwrap(), b"bonjour\0monde");
     assert_eq!(fs::read_dir(target.parent().unwrap()).unwrap().count(), 1);
 }
+/// Prépare un lot avec sauvegarde de remplacement et un second lot ordinaire, puis
+/// recharge leur journal après la transformation `alter` du premier lot.
+fn history_with_replacement(fixture: &Fixture, alter: impl Fn(&mut Value)) -> (Engine, Value) {
+    let engine = Engine::new();
+    fs::create_dir_all(fixture.0.join("dest/source/sub")).unwrap();
+    fs::write(fixture.0.join("dest/source/sub/été\n.txt"), b"ancien").unwrap();
+    fixture.enqueue(&engine);
+    wait(&engine, |s| {
+        s["jobs"][0]["entries"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .any(|e| e["state"] == "conflict")
+    });
+    engine
+        .request(r#"{"command":"resolve","id":1,"action":"replace","all":true}"#)
+        .unwrap();
+    wait(&engine, |s| s["jobs"][0]["state"] == "done");
+    fs::create_dir_all(fixture.0.join("dest-2")).unwrap();
+    engine.request(&json!({"command":"enqueue","sources":[fixture.0.join("source")],"destination":fixture.0.join("dest-2"),"mode":"copy"}).to_string()).unwrap();
+    wait(&engine, |s| {
+        s["jobs"].as_array().unwrap().len() == 2 && s["jobs"][1]["state"] == "done"
+    });
+    let mut bytes = engine.request(r#"{"command":"status"}"#).unwrap();
+    bytes["keep_history"] = json!(true);
+    let mut altered = false;
+    for entry in bytes["jobs"][0]["entries"].as_array_mut().unwrap() {
+        if entry["undo"]["backup"].is_string() {
+            alter(&mut entry["undo"]);
+            altered = true;
+        }
+    }
+    assert!(altered, "{bytes}");
+    let journal = fixture.0.join("history.json");
+    fs::write(&journal, serde_json::to_vec(&bytes).unwrap()).unwrap();
+    (Engine::persistent(journal).unwrap(), bytes)
+}
+#[test]
+/// Une clé retirée laisse un point de montage vide : l’historique est oublié sans bloquer.
+fn clearing_history_forgets_backups_of_unmounted_volumes() {
+    let fixture = Fixture::new();
+    let key = fixture.0.join("cle-retiree/dossier");
+    let (loaded, _) = history_with_replacement(&fixture, |undo| {
+        undo["original"]["dev"] = json!(u64::MAX);
+        undo["backup"] = json!(key.join(".gad-undo-1-0/original"));
+        undo["staging"] = json!(key.join("fichier.part"));
+    });
+    loaded.request(r#"{"command":"clear"}"#).unwrap();
+    let state = loaded.request(r#"{"command":"status"}"#).unwrap();
+    assert!(state["jobs"].as_array().unwrap().is_empty(), "{state}");
+}
+#[test]
+/// Une sauvegarde présente mais sur un autre volume est conservée sans bloquer les autres lots.
+fn clearing_history_keeps_foreign_backups_and_clears_the_others() {
+    let fixture = Fixture::new();
+    let (loaded, bytes) = history_with_replacement(&fixture, |undo| {
+        undo["original"]["dev"] = json!(u64::MAX);
+    });
+    let error = loaded.request(r#"{"command":"clear"}"#).unwrap_err();
+    assert!(error.contains("Remontez le volume"), "{error}");
+    let state = loaded.request(r#"{"command":"status"}"#).unwrap();
+    let jobs = state["jobs"].as_array().unwrap();
+    assert_eq!(jobs.len(), 1, "{state}");
+    assert_eq!(jobs[0]["id"], bytes["jobs"][0]["id"]);
+    assert!(jobs[0]["error"]
+        .as_str()
+        .unwrap()
+        .contains("Nettoyage incomplet"));
+}
 #[test]
 /// Vérifie que une sauvegarde absente ne provoque pas la suppression du seul résultat restant.
 fn rollback_does_not_remove_a_copy_when_the_replacement_backup_is_missing() {
