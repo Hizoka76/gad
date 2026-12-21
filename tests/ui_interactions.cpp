@@ -104,8 +104,9 @@ private Q_SLOTS:
         QVERIFY(!dialog->findChild<QComboBox *>("languageSelector"));
         QTest::keyClick(dialog,Qt::Key_Escape);QTRY_VERIFY(!dialog->isVisible());QVERIFY(!QApplication::activeModalWidget());
         auto *flag=window.findChild<QToolButton *>("languageMenuButton");QVERIFY(flag);auto *menu=flag->menu();QVERIFY(menu);
+        // Depuis Qt 6.12, le menu InstantPopup s’ouvre sans boucle bloquante : le choix arrive après le clic.
         QTimer::singleShot(0,menu,[menu]{for(auto *action:menu->actions())if(action->data().toString()=="en_US"){action->trigger();break;}menu->close();});
-        QTest::mouseClick(flag,Qt::LeftButton);QCOMPARE(QSettings().value("language").toString(),QString("en_US"));
+        QTest::mouseClick(flag,Qt::LeftButton);QTRY_COMPARE(QSettings().value("language").toString(),QString("en_US"));
         openSettings(window);QCOMPARE(tabs->tabText(2),QString("Speed limits"));QCOMPARE(tabs->tabText(3),QString("Batch completion"));QTest::keyClick(dialog,Qt::Key_Escape);
     }
 
