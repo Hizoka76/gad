@@ -160,7 +160,7 @@ fn is_move(seed: u64, job: usize) -> bool {
     }
 }
 fn play(seed: u64) {
-    let f = Fixture::local();
+    let f = Fixture::large();
     let engine = disturb(seed, &f.0);
     finish(seed, &f.0, &engine);
 }
@@ -436,7 +436,7 @@ fn finish(seed: u64, root: &Path, engine: &Engine) {
 /// Un vrai SIGKILL : seul le journal écrit sur le disque permet de poursuivre.
 fn play_killed(seed: u64) {
     use std::os::unix::process::ExitStatusExt;
-    let f = Fixture::local();
+    let f = Fixture::large();
     let mut child = std::process::Command::new(std::env::current_exe().unwrap())
         .args([
             "--exact",

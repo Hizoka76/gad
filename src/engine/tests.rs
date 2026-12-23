@@ -17,6 +17,15 @@ impl Fixture {
     fn local() -> Self {
         Self::new_in(Path::new("/dev/shm"))
     }
+    /// Les scénarios volumineux débordent des 64 Mio que certains conteneurs donnent à ce tmpfs.
+    fn large() -> Self {
+        let shared = space::volume(Path::new("/dev/shm/file"));
+        if shared.is_ok_and(|volume| volume.available >= 512 << 20) {
+            Self::local()
+        } else {
+            Self::new()
+        }
+    }
     /// Choisit uniquement la racine de test ; le contenu reste identique et privé.
     fn new_in(root: &Path) -> Self {
         let p = root.join(format!(

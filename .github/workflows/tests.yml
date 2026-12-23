@@ -9,7 +9,10 @@ permissions:
 jobs:
   tests:
     runs-on: ubuntu-latest
-    container: debian:trixie
+    container:
+      image: debian:trixie
+      # 64 Mio par défaut : trop peu pour les scénarios menés de front dans /dev/shm.
+      options: --shm-size=1g
     timeout-minutes: 30
     steps:
       - name: Installer les dépendances

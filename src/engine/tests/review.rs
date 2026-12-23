@@ -494,7 +494,7 @@ fn planned_names_follow_renamed_rows() {
 /// Après un arrêt brutal au milieu d’un trou, la reprise complète le même fichier, toujours creux.
 fn sparse_files_resume_after_a_crash() {
     use std::os::unix::fs::FileExt;
-    let f = Fixture::local();
+    let f = Fixture::large();
     let image = f.0.join("image");
     let size = 100 * 1024 * 1024 + 5;
     let file = fs::File::create(&image).unwrap();
@@ -1235,6 +1235,9 @@ fn an_unreadable_item_does_not_reject_the_batch() {
         fs::create_dir(&closed).unwrap();
         fs::write(closed.join("inside"), b"inside").unwrap();
         fs::set_permissions(&closed, fs::Permissions::from_mode(0o000)).unwrap();
+        if fs::read_dir(&closed).is_ok() {
+            return; // Rien n’est illisible pour l’administrateur d’un conteneur.
+        }
         let engine = Engine::new();
         enqueue(&engine, &[f.0.join("source")], f.0.join("dest"), mode);
         let state = finished(&engine);
@@ -1532,6 +1535,9 @@ fn a_missing_source_only_fails_its_row_on_retry() {
     for name in &names[..3] {
         fs::set_permissions(name, fs::Permissions::from_mode(0o000)).unwrap();
     }
+    if fs::File::open(&names[0]).is_ok() {
+        return; // Rien n’est illisible pour l’administrateur d’un conteneur.
+    }
     let engine = Engine::new();
     enqueue(&engine, &names, f.0.join("dest"), "copy");
     wait(&engine, |s| s["jobs"][0]["state"] == "error");
@@ -1626,6 +1632,9 @@ fn a_failed_file_does_not_keep_other_moved_folders() {
     }
     let bad = f.0.join("x/bad");
     fs::set_permissions(&bad, fs::Permissions::from_mode(0o000)).unwrap();
+    if fs::File::open(&bad).is_ok() {
+        return; // Rien n’est illisible pour l’administrateur d’un conteneur.
+    }
     let engine = Engine::new();
     engine
         .request(r#"{"command":"configure","verify_md5":true}"#)

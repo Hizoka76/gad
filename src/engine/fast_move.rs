@@ -842,7 +842,7 @@ mod tests {
         for mask in 0..1usize << names.len() {
             let reserved = compact_paths(
                 (0..names.len())
-                    .filter(|bit| mask >> bit & 1 == 1)
+                    .filter(|bit| (mask >> bit) & 1 == 1)
                     .map(|bit| names[bit].into())
                     .collect(),
             );
