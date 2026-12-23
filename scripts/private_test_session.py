@@ -16,5 +16,6 @@ def run(script):
                    XDG_RUNTIME_DIR=str(root / 'runtime'), XDG_CONFIG_HOME=str(root / 'config'),
                    XDG_DATA_HOME=str(root / 'data'), XDG_CACHE_HOME=str(root / 'cache'),
                    XDG_CONFIG_DIRS=str(root / 'system-config'), XDG_DATA_DIRS='/usr/local/share:/usr/share',
-                   QT_QPA_PLATFORM='offscreen', DBUS_SYSTEM_BUS_ADDRESS='unix:path=' + str(root / 'no-system-bus.sock'))
+                   QT_QPA_PLATFORM='offscreen', GAD_LANGUAGE='fr_FR',
+                   DBUS_SYSTEM_BUS_ADDRESS='unix:path=' + str(root / 'no-system-bus.sock'))
         subprocess.run(['dbus-run-session', '--', sys.executable, str(script), '--private-session'], env=env, check=True)
