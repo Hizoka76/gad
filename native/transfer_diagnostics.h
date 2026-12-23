@@ -28,7 +28,7 @@ public:
             auto &observation=observations[id];
             if(observation.progress<0 || now<observation.since || observation.progress!=progress || observation.phase!=phase || global || local)observation.since=now;
             observation.progress=progress;observation.phase=phase;
-            Item item;item.id=id;item.name=sample->probe.name;item.status=label(status,state["paused"].toBool() || sample->probe.paused);
+            Item item;item.id=id;item.name=sample->probe.name;item.status=label(status,(state["paused"].toBool() && !sample->probe.resumed) || sample->probe.paused);
             item.metrics=TransferMetrics::detail(*sample,state["paused"].toBool());
             const auto limit=[](qint64 bytes){return bytes>0?TransferMetrics::speed(bytes):GAD_TR("Unlimited");};
             // Le second plafond est celui réellement capturé par la demande, pas la préférence future.
@@ -63,6 +63,8 @@ public:
             if(!blockers.isEmpty())item.reason+="\n"+GAD_TR("Blocking requests:")+" "+blockers.join(", ");
             if((phase=="copy" || phase=="md5") && !global && !local && now-observation.since>=5000)
                 item.reason+="\n"+QString(GAD_TR("No byte progress for %1. File I/O or finalization may be waiting; progress alone cannot identify a disk or network bottleneck.")).arg(TransferMetrics::duration((now-observation.since)/1000.));
+            if(status==Protocol::State::Scanning && now-observation.since>=30000)
+                item.reason+="\n"+QString(GAD_TR("Scanning has been running for %1. If the source no longer responds, cancel this batch so the next ones can start.")).arg(TransferMetrics::duration((now-observation.since)/1000.));
             if(job["verify_properties"].toBool())item.reason+="\n"+GAD_TR("Property verification is enabled; this setting alone does not prove it is causing a delay.");
             current.append(item);
         }

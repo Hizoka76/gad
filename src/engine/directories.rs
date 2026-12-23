@@ -109,10 +109,11 @@ impl Index {
     }
 }
 /// Les états sont recalculés à chaque appel ; seuls les liens structurels sont mémorisés.
-pub(super) fn finish(job: &mut Job) {
-    finish_with_budget(job, MAX_CACHE_BYTES);
+/// Retourne les seules lignes modifiées, pour ne pas journaliser les autres.
+pub(super) fn finish(job: &mut Job) -> Vec<usize> {
+    finish_with_budget(job, MAX_CACHE_BYTES)
 }
-fn finish_with_budget(job: &mut Job, budget: usize) {
+fn finish_with_budget(job: &mut Job, budget: usize) -> Vec<usize> {
     #[derive(Clone, Copy, Default)]
     struct Counts {
         errors: i64,
@@ -122,10 +123,14 @@ fn finish_with_budget(job: &mut Job, budget: usize) {
     impl Counts {
         fn add(&mut self, state: TransferState, delta: i64) {
             self.errors += delta * i64::from(state == TransferState::Error);
+            // Un enfant restauré n’attend plus rien : il ne retient pas son dossier « en cours ».
             self.pending += delta
                 * i64::from(!matches!(
                     state,
-                    TransferState::Done | TransferState::Skipped | TransferState::Cancelled
+                    TransferState::Done
+                        | TransferState::Skipped
+                        | TransferState::Cancelled
+                        | TransferState::Undone
                 ));
             self.cancelled += delta * i64::from(state == TransferState::Cancelled);
         }
@@ -150,8 +155,9 @@ fn finish_with_budget(job: &mut Job, budget: usize) {
     {
         cache.index = Index::build(entries, budget).map(Box::new);
     }
+    let mut changed = Vec::new();
     let Some(index) = cache.index.as_ref() else {
-        return;
+        return changed;
     };
     let mut counts = vec![Counts::default(); entries.len()];
     for (i, entry) in entries.iter().enumerate() {
@@ -176,6 +182,7 @@ fn finish_with_budget(job: &mut Job, budget: usize) {
         };
         if before != after {
             entries[i].state = after;
+            changed.push(i);
             for &parent in &index.ancestors[i] {
                 counts[parent].add(before, -1);
                 counts[parent].add(after, 1);
@@ -185,6 +192,7 @@ fn finish_with_budget(job: &mut Job, budget: usize) {
     if index.shape.is_none() {
         cache.clear();
     }
+    changed
 }
 
 #[cfg(test)]

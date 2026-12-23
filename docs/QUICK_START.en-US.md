@@ -1,6 +1,6 @@
 # Gad — Quick Start
 
-**Gad, il copie. · Advanced Duplication Manager · Version 0.4.0**
+**Gad, il copie. · Advanced Duplication Manager · Version 0.5.0**
 
 [User Guide](USER_GUIDE.en-US.md) · [Developer Guide](DEVELOPER_GUIDE.en-US.md) · [All languages](README.en-US.md)
 
@@ -66,7 +66,7 @@ A paste started from a file manager can run in the background without opening Ga
 
 *Compare the source and the existing destination before choosing an action.*
 
-For an existing file, choose **Keep existing file**, **Keep both**, or **Replace existing file**. Apply the choice to later conflicts only when that is what you intend.
+For an existing file, choose **Keep existing file**, **Keep both**, or **Replace existing file**. Apply the choice to all conflicts of the batch only when that is what you intend.
 
 Open **Error report…** for failed transfers, copy or export the details, and retry only failed files. If a device disappears, reconnect the same device at the same location and let Gad verify before resuming.
 

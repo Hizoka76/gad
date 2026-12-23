@@ -1,6 +1,6 @@
 # Gad — Schnellstart {#gad-quick-start}
 
-**Gad, il copie. · Erweiterter Duplizierungsmanager · Version 0.4.0**
+**Gad, il copie. · Erweiterter Duplizierungsmanager · Version 0.5.0**
 
 [Benutzerhandbuch](USER_GUIDE.de-DE.md) · [Entwicklerhandbuch](DEVELOPER_GUIDE.de-DE.md) · [Alle Sprachen](README.de-DE.md)
 
@@ -66,7 +66,7 @@ Ein von einem Dateimanager gestartetes Einfügen kann im Hintergrund ausgeführt
 
 *Vergleichen Sie die Quelle und das vorhandene Ziel, bevor Sie eine Aktion auswählen.*
 
-Wählen Sie für eine vorhandene Datei **Bestehende Datei beibehalten**, **Beide behalten** oder **Vorhandene Datei ersetzen**. Wenden Sie die Wahl nur dann auf spätere Konflikte an, wenn Sie dies beabsichtigen.
+Wählen Sie für eine vorhandene Datei **Bestehende Datei beibehalten**, **Beide behalten** oder **Vorhandene Datei ersetzen**. Wenden Sie die Wahl nur dann auf alle Konflikte des Stapels an, wenn Sie dies beabsichtigen.
 
 Öffnen Sie **Fehlerbericht…** für fehlgeschlagene Übertragungen, kopieren oder exportieren Sie die Details und versuchen Sie es nur bei fehlgeschlagenen Dateien erneut. Wenn ein Gerät verschwindet, schließen Sie dasselbe Gerät am selben Standort erneut an und lassen Sie Gad dies überprüfen, bevor Sie fortfahren.
 

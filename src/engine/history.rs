@@ -4,6 +4,18 @@
 
 use super::*;
 
+/// Lot terminé et demandé, hors travailleur actif et restauration en attente.
+fn discardable(
+    job: &Job,
+    active: &std::collections::HashMap<u64, Option<std::collections::BTreeSet<String>>>,
+    selected: Option<&std::collections::HashSet<u64>>,
+) -> bool {
+    terminal(&job.state)
+        && !active.contains_key(&job.id)
+        && !job.undo_requested
+        && selected.is_none_or(|ids| ids.contains(&job.id))
+}
+
 impl Engine {
     /// Résout le dossier XDG du journal Gad.
     pub fn desktop() -> Result<Self, String> {
@@ -52,7 +64,9 @@ impl Engine {
                                     || record.source_removed
                                     || record.rename_move
                                     || record.backup.is_some()
-                                    || (entry.kind != "directory" && record.result.is_some())
+                                    || (entry.kind != "directory"
+                                        && record.result.is_some()
+                                        && !resume::published(entry, record))
                             })
                     })
                     && !matches!(
@@ -103,9 +117,7 @@ impl Engine {
         engine.initialize_history(sequence)?;
         for id in resume_ids {
             if let Err(error) = engine.resume_interrupted(&[id]) {
-                engine.update(id, |job| {
-                    job.error = format!("Reprise non démarrée : {error}")
-                });
+                engine.update(id, |job| job.error = format!("Resume not started: {error}"));
             }
         }
         Ok(engine)
@@ -119,13 +131,18 @@ impl Engine {
     }
     /// Persiste seulement les lots modifiés, sans réduire les frontières de durabilité.
     pub(super) fn save(&self) -> Result<(), String> {
-        self.persist(false)
+        self.persist(false, true)
+    }
+    /// Réservé aux étapes qui n’autorisent aucune suppression ni aucun remplacement : leur
+    /// enregistrement devient durable avec le prochain `save`, sans fsync supplémentaire.
+    pub(super) fn save_deferred(&self) -> Result<(), String> {
+        self.persist(false, false)
     }
     /// La fermeture produit aussi un instantané autonome, après l’arrêt des travailleurs.
     pub(super) fn checkpoint_history(&self) -> Result<(), String> {
-        self.persist(true)
+        self.persist(true, true)
     }
-    fn persist(&self, checkpoint: bool) -> Result<(), String> {
+    fn persist(&self, checkpoint: bool, durable: bool) -> Result<(), String> {
         let Some(path) = &self.shared.history_path else {
             return Ok(());
         };
@@ -133,22 +150,31 @@ impl Engine {
             .shared
             .writer
             .lock()
-            .map_err(|_| "Verrou du journal indisponible")?;
-        let state = self
-            .shared
-            .state
-            .lock()
-            .map_err(|_| "Engine state unavailable")?;
-        writer.save(path, &state, checkpoint)
+            .map_err(|_| "Journal lock unavailable")?;
+        // Le verrou du moteur n’est pas conservé pendant fsync : sur un disque occupé, cette
+        // attente figerait la fenêtre, qui prend le même verrou à chaque rafraîchissement.
+        let pending = {
+            let state = self
+                .shared
+                .state
+                .lock()
+                .map_err(|_| "Engine state unavailable")?;
+            writer.capture(path, &state, checkpoint)?
+        };
+        match pending {
+            Some(pending) => writer.commit(path, pending, durable),
+            None if durable => writer.sync(path),
+            None => Ok(()),
+        }
     }
     /// Remplace une entrée à son indice stable et persiste immédiatement sa nouvelle étape.
     pub(super) fn store_entry(&self, id: u64, index: usize, entry: Entry) -> Result<(), String> {
-        self.update(id, |j| j.entries[index] = entry);
+        self.update_entry(id, index, |current| *current = entry);
         self.save()
     }
     /// Persiste le journal d’une entrée avant l’effet de fichier qui en dépend.
     pub(super) fn record(&self, id: u64, index: usize, record: undo::Record) -> Result<(), String> {
-        self.update(id, |j| j.entries[index].undo = Some(record));
+        self.update_entry(id, index, |entry| entry.undo = Some(record));
         self.save()
     }
     /// Libère les journaux des lots terminés sans supprimer leurs résultats finaux.
@@ -165,19 +191,79 @@ impl Engine {
         if selected.is_some_and(std::collections::HashSet::is_empty) {
             return Ok(());
         }
-        // Le nettoyage et la restauration ne doivent pas libérer les mêmes sauvegardes en parallèle.
-        let _maintenance = self.shared.maintenance.lock().unwrap();
+        let result = {
+            // Le nettoyage et la restauration ne doivent pas libérer les mêmes sauvegardes en parallèle.
+            let _maintenance = self.shared.maintenance.lock().unwrap();
+            self.discard_locked(selected)
+        };
+        self.finish_deferred_cleanup();
+        result
+    }
+    /// Commande de l’interface : ne jamais attendre une restauration, qui figerait la fenêtre.
+    /// Les lots disparaissent aussitôt de la liste et leurs sauvegardes sont libérées ensuite.
+    pub(super) fn discard_or_defer(
+        &self,
+        selected: Option<&std::collections::HashSet<u64>>,
+    ) -> Result<(), String> {
+        if selected.is_some_and(std::collections::HashSet::is_empty) {
+            return Ok(());
+        }
+        if let Some(_maintenance) = self.try_maintenance() {
+            return self.discard_locked(selected);
+        }
+        {
+            let mut state = self.shared.state.lock().unwrap();
+            let state = &mut *state;
+            state.jobs.retain_mut(|job| {
+                if !discardable(job, &state.active, selected) {
+                    return true;
+                }
+                for entry in &mut job.entries {
+                    entry.hidden = true;
+                }
+                // Une ligne en erreur resterait affichée malgré ses fichiers masqués.
+                job.error.clear();
+                // Sans ligne, il n’existe aucune sauvegarde à libérer.
+                !job.entries.is_empty()
+            });
+        }
+        self.shared
+            .cleanup
+            .store(true, std::sync::atomic::Ordering::SeqCst);
+        // La restauration a pu finir avant ce signal : personne d’autre ne le lirait alors.
+        if let Some(_maintenance) = self.try_maintenance() {
+            return self.discard_locked(selected);
+        }
+        self.save()
+    }
+    fn try_maintenance(&self) -> Option<std::sync::MutexGuard<'_, ()>> {
+        match self.shared.maintenance.try_lock() {
+            Ok(guard) => Some(guard),
+            Err(std::sync::TryLockError::WouldBlock) => None,
+            Err(std::sync::TryLockError::Poisoned(error)) => panic!("{error}"),
+        }
+    }
+    /// À appeler après avoir rendu le verrou de maintenance.
+    pub(super) fn finish_deferred_cleanup(&self) {
+        if self
+            .shared
+            .cleanup
+            .swap(false, std::sync::atomic::Ordering::SeqCst)
+        {
+            // Un refus reste affiché sur son lot, comme après un transfert.
+            let _ = self.prune_hidden_jobs();
+        }
+    }
+    fn discard_locked(
+        &self,
+        selected: Option<&std::collections::HashSet<u64>>,
+    ) -> Result<(), String> {
         let completed = {
             let state = self.shared.state.lock().unwrap();
             state
                 .jobs
                 .iter()
-                .filter(|j| {
-                    terminal(&j.state)
-                        && !state.active.contains_key(&j.id)
-                        && !j.undo_requested
-                        && selected.is_none_or(|ids| ids.contains(&j.id))
-                })
+                .filter(|job| discardable(job, &state.active, selected))
                 .cloned()
                 .collect::<Vec<_>>()
         };
@@ -198,7 +284,7 @@ impl Engine {
             state.jobs.retain(|j| !ids.contains(&j.id));
             for (id, error) in &failures {
                 if let Some(job) = state.jobs.iter_mut().find(|j| j.id == *id) {
-                    job.error = format!("Nettoyage incomplet : {error}");
+                    job.error = format!("Cleanup incomplete: {error}");
                 }
             }
         }
@@ -337,9 +423,34 @@ impl Engine {
         }
         self.update(job.id, |j| {
             j.undo_requested = false;
+            // La restauration d’une ligne a pu interrompre un lot : ses autres fichiers restent à faire.
+            // Une ligne mise de côté par un débranchement n’a plus de veilleur : elle repart avec la
+            // file, qui la mettra de nouveau de côté si le volume manque encore.
+            let mut unfinished = false;
+            if partial && !retry {
+                for (index, entry) in j.entries.iter_mut().enumerate() {
+                    if indices.contains(&index) || entry.hidden || entry.cancel {
+                        continue;
+                    }
+                    if entry.state == TransferState::DeviceWaiting {
+                        entry.state = TransferState::Waiting;
+                        entry.error.clear();
+                    }
+                    unfinished |= entry.state == TransferState::Waiting
+                        || (entry.kind != "directory"
+                            && !terminal(&entry.state)
+                            && entry.state != TransferState::Skipped);
+                }
+            }
             if let Err(error) = result {
-                j.state = TransferState::UndoError;
-                j.error = format!("Remise en état interrompue : {error}");
+                // L’échec reste sur les lignes choisies ; leurs voisines ne l’attendent pas.
+                j.state = if unfinished {
+                    j.undo_entries = None;
+                    TransferState::Waiting
+                } else {
+                    TransferState::UndoError
+                };
+                j.error = format!("Restoration interrupted: {error}");
                 for entry in &mut j.entries {
                     if entry.state == TransferState::Undoing {
                         entry.state = TransferState::Error;
@@ -354,10 +465,16 @@ impl Engine {
                 }
             } else {
                 j.undo_entries = None;
-                j.state = if partial
+                if partial && !unfinished {
+                    directories::finish(j);
+                }
+                j.state = if unfinished {
+                    TransferState::Waiting
+                } else if partial
                     && j.entries.iter().any(|e| {
                         e.state != TransferState::Undone && e.state != TransferState::Skipped
-                    }) {
+                    })
+                {
                     if j.entries.iter().any(|e| {
                         e.state == TransferState::Cancelled || e.state == TransferState::Error
                     }) {

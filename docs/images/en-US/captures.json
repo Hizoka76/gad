@@ -4,7 +4,7 @@
       "file": "01-overview.png",
       "height": 1240,
       "width": 2480,
-      "sha256": "88159ec0046c4dacb3b788d61ada44000fbcb27a15518a057fcf315a63fa6e3d"
+      "sha256": "8e94f4474a6a44c9d68e458fa50e5c507fb1066c16e45a686b979e9339e8038b"
     },
     {
       "file": "02-sources-options.png",
@@ -22,7 +22,7 @@
       "file": "03-pause.png",
       "height": 1240,
       "width": 2480,
-      "sha256": "df161b3b92aef28899eb4f2fb214ec68a2570953d6fc6503a0a108e548098995"
+      "sha256": "b1c5a317c8a408124145052d700cb0f76898b1a53da91f6030aaa8aa988cb9e4"
     },
     {
       "file": "04-cancellation-menu.png",
@@ -46,13 +46,13 @@
       "file": "07-md5-verification.png",
       "height": 1240,
       "width": 2480,
-      "sha256": "f6f2b9f5afcc68f6991b194444beb25ab8b22bec1a7e539982c4d0fdd8b41f81"
+      "sha256": "01bf61dec2bd5ea61523eda21569e9b7fbcb4198356aff47ca5db2c7bf87ba2b"
     },
     {
       "file": "08-conflict.png",
       "height": 1240,
       "width": 2480,
-      "sha256": "6a0e9ecf6ed01782ba5a688f3e10851619d5221bb5b1aae774d13ee1f8d0b813"
+      "sha256": "25c8289288fc3fb77f908c3772d716518f135e61b411c9d94463ef2e66eab704"
     },
     {
       "file": "09-tray-menu.png",
@@ -64,25 +64,25 @@
       "file": "10-about.png",
       "height": 612,
       "width": 770,
-      "sha256": "f75e2e1ed76065c2edee0d6415e177a084d44b1ab16875d15397bca17927bfb2"
+      "sha256": "bf38fbf7ee11f0f5fa340c9fcfcf39ac870f320cf21422dee3785289a8c8aa79"
     },
     {
       "file": "11-property-verification.png",
       "height": 1240,
       "width": 2480,
-      "sha256": "7ec557b28f297d5e7d0c1015d200672b398cb9f46e3aea476247db2de48d1cdf"
+      "sha256": "83fbea1795014db22ac45d0071b8891e98789c0f5eb9d632a760dc27c2daf939"
     },
     {
       "file": "12-reconnection.png",
       "height": 1240,
       "width": 2480,
-      "sha256": "f39e60bfc64c6a6a62494f90593103d98bc469f20c7d9b0b591b4b7c1759cbbb"
+      "sha256": "1fe59d1ed2480181cdfe111952cdbbac6f196aef2459d78c7e30a3fedeec3207"
     },
     {
       "file": "13-error-report.png",
       "height": 1300,
       "width": 2640,
-      "sha256": "7eceac6e257ae1081ee763813d14621fa1dd22277a47065b456083fcdc46c3c2"
+      "sha256": "144b3009ce171c0b82a65aff47419ede3916343f2f48f05e4327016bc554e945"
     },
     {
       "file": "15-profiles.png",
@@ -94,7 +94,7 @@
       "file": "16-history-search.png",
       "height": 1400,
       "width": 2480,
-      "sha256": "f858f03854a0e778cd06ac4dde1108a19ed5269eda3774d8f2a3ce87a51f1374"
+      "sha256": "8e7b6185feaa95fc86446bcaea8a9b6dc85477951d9e08ab12dbfce0d4f05f25"
     },
     {
       "file": "17-transfer-diagnostics.png",
@@ -106,13 +106,13 @@
       "file": "18-fast-move-verification.png",
       "height": 1400,
       "width": 2480,
-      "sha256": "6458a9f926d5cfbe54c246c08f405137055810a2b95156a1d82f8852e57958e8"
+      "sha256": "e514a44afde6d5cce0b6e25a0aa95d1f3f1b70eae0b4ddb26fa81cb492394c09"
     },
     {
       "file": "19-batch-completion.png",
       "height": 1400,
       "width": 2480,
-      "sha256": "a6e4d48ded073572436af022afae34f9f9a0607597e2cf6a286d2897870c6ab6"
+      "sha256": "61d9038c7270108badba803a4a6b93b4a68bfc1f2bcb75d665323eae40e2d85b"
     },
     {
       "file": "20-completion-options.png",
@@ -130,7 +130,7 @@
       "file": "22-preparation.png",
       "height": 1400,
       "width": 2480,
-      "sha256": "f2ad0990fb06dd46ae5a640b7d8cb7013d1eccea741aedeec8b276d34070e306"
+      "sha256": "1fac9fec89b81d32d47a51ed06c3fabc2d99d5e3a846d8b0af12ff7e20ca4438"
     },
     {
       "file": "23-exclusions.png",
@@ -145,11 +145,11 @@
   "font": "Noto Sans",
   "icon_theme": "breeze",
   "locale": "en_US",
-  "qt_version": "6.11.1",
+  "qt_version": "6.12.0",
   "style": "breeze",
   "theme": "light",
   "window_color": "#eff0f1",
-  "version": "0.4.0",
-  "generated_at": "2026-11-12",
+  "version": "0.5.0",
+  "generated_at": "2026-12-23",
   "language": "en-US"
 }

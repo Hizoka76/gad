@@ -2,6 +2,10 @@
 //! Les requêtes/réponses sont des objets JSON ; Rust conserve la propriété des chaînes
 //! allouées et fournit une fonction dédiée pour les libérer depuis C++.
 
+// Seul Linux x86-64 est construit, testé et distribué.
+#[cfg(not(all(target_os = "linux", target_arch = "x86_64")))]
+compile_error!("Gad only supports Linux on x86-64 (amd64)");
+
 mod engine;
 
 use std::ffi::{c_char, c_int, CStr, CString};

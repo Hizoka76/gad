@@ -59,6 +59,44 @@ class JournalReaderTest(unittest.TestCase):
             with self.assertRaises(ValueError):
                 read_journal(path)
 
+    def test_v3_replaces_only_listed_rows_and_rejects_invalid_ones(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            path = Path(tmp) / "state.json"
+            path.write_text(json.dumps({"jobs": [{"id": 1, "state": "waiting", "entries": [{"n": 0}, {"n": 1}]}]}))
+
+            def write(*patches, version=3):
+                payload = json.dumps({"sequence": 1, "header": {}, "ids": [1], "jobs": None, "format": version,
+                                      "full_jobs": [], "patches": [], "entry_patches": list(patches)}).encode()
+                path.with_suffix(".json.wal").write_bytes(hashlib.md5(payload).hexdigest().encode() + b" " + payload + b"\n")
+            patch = {"id": 1, "state": "running", "execution_order": 4, "rate_limit": 9, "entries": [[1, {"n": 7}]]}
+            write(patch)
+            self.assertEqual(read_journal(path)["jobs"], [{"id": 1, "state": "running", "execution_order": 4,
+                                                           "rate_limit": 9, "entries": [{"n": 0}, {"n": 7}]}])
+            for patches, version in [([patch, patch], 3), ([{**patch, "id": 2}], 3),
+                                     ([{**patch, "entries": [[2, {}]]}], 3), ([patch], 2)]:
+                write(*patches, version=version)
+                with self.assertRaises(ValueError):
+                    read_journal(path)
+
+    def test_power_loss_tail_is_ignored_unless_it_was_durable(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            path = Path(tmp) / "state.json"
+            path.write_text(json.dumps({"jobs": [], "rate": 0}))
+
+            def record(sequence, synced):
+                payload = json.dumps({"sequence": sequence, "synced": synced, "header": {"rate": sequence},
+                                      "jobs": None, "format": 2, "full_jobs": [], "ids": []}).encode()
+                return hashlib.md5(payload).hexdigest().encode() + b" " + payload + b"\n"
+            first = record(1, 0)
+            lost = b"\0" * len(record(2, len(first)))
+            for tail in (lost + b"\n", lost + record(3, len(first))):
+                path.with_suffix(".json.wal").write_bytes(first + tail)
+                self.assertEqual(read_journal(path)["rate"], 1)
+            for tail in (lost + record(3, len(first) + len(lost)), b"x" * 50 + b"\n"):
+                path.with_suffix(".json.wal").write_bytes(first + tail)
+                with self.assertRaises(ValueError):
+                    read_journal(path)
+
     def test_large_reordered_history_preserves_order_and_removes_absent_jobs(self):
         with tempfile.TemporaryDirectory() as tmp:
             path = Path(tmp) / "state.json"

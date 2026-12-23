@@ -1,6 +1,6 @@
 # Gad — Developer Guide
 
-Documented version: **0.4.0**, protocol **35**, November 12, 2026.
+Documented version: **0.5.0**, protocol **35**, December 23, 2026.
 
 Gad means **Gestionnaire Avancé de Duplication**; its slogan is **Gad, il copie.** This guide describes the implementation in this repository. The code remains authoritative for exact fields and defaults.
 
@@ -148,7 +148,7 @@ Durable crash recovery is disabled for KIO Fuse destinations, including directly
 
 `enqueue` validates request structure, sources, options, and origin metadata, reserves a monotonic ID in `scanning`, persists it, and launches preparation outside the UI thread.
 
-Validate the destination and roots, reject self-copies and invalid mount aliases, scan folders before their children in deterministic order, and identify disk resources. Unsupported special files and names outside the UTF-8 contract fail explicitly. Symbolic links are entries, not recursively traversed source directories.
+Validate the destination and roots, reject self-copies and invalid mount aliases, scan folders before their children in deterministic order, and identify disk resources. Unsupported special files, unreadable items and names outside the UTF-8 contract become `error` entries of kind `unscanned`; the rest of the tree continues, and a retry scans them again. A missing root or a lost device still fails the whole request. Symbolic links are entries, not recursively traversed source directories.
 
 **No file in a request is copied until its initial validation and scan finish.** Preparation failure produces an error rather than starting a partly analyzed group.
 
@@ -206,7 +206,7 @@ Raw and normalized destination dependencies protect replacement order across req
 | `device_waiting` | Missing known mount; partial data retained. |
 | `running` | A worker is processing the request/entry. |
 | `verifying` | Independent MD5 rereads. |
-| `conflict` | A file decision is required. |
+| `conflict` | Entry: a file decision is required. Job: only undecided entries remain; no worker is held. |
 | `skipped` | Excluded entry; source remains. |
 | `done` | Completed. |
 | `error` | A documented failure. |
@@ -254,13 +254,13 @@ Do not verify one temporary file and recreate another for publication. Source ch
 
 `properties.rs` reads UID/GID, mode bits `07777`, and attributes exposed by `llistxattr`/`lgetxattr`, without following the final symlink. Identity/ctime checks reject inconsistent snapshots. Attribute growth is retried at most three times. Buffers are bounded to 64 KiB each, with 8 MiB total values per capture. POSIX ACLs use `system.posix_acl_access` and `system.posix_acl_default`.
 
-Values stay in memory, not JSON. The saved report contains `status` (`ok`, `different`, or `unavailable`), `differences`, and `unavailable`. Missing permissions are not equivalent to absent attributes; known differences and incomplete checks can coexist. Completely unlisted protected attributes cannot be audited. Dates are outside this comparison.
+Values stay in memory, not JSON. The saved report contains `status` (`ok`, `different`, or `unavailable`), `differences`, and `unavailable`. Missing permissions are not equivalent to absent attributes; known differences and incomplete checks can coexist. Completely unlisted protected attributes cannot be audited. Dates are outside this comparison. When copying, only `user.*` attributes are reproduced, on a best-effort basis; folder dates are applied once their contents are finished and recorded in `Record.folder_date` so that restoration recognizes them.
 
 Copies can finish with property warnings. Copy-and-delete moves preserve the source on a failed check, with pre-publication and post-publication effects handled separately. Renames remain enabled; a warning after rename does not claim that the source path still exists. Whole-tree property snapshots fall back to per-entry processing above the bounded 32 MiB estimate.
 
 ### Space checks
 
-`space.rs` estimates remaining allocations across analyzed queued and paused work sharing a volume. Round to allocation blocks, avoid numeric overflow, and account only for recognized temporary allocations on the expected volume. Existing destinations/backups are already occupied space, not free credit. Proven renames do not allocate a second data copy.
+`space.rs` estimates the remaining allocations of the starting batch, the rows ahead of it in queue order and the batch already writing, per volume. Rows further down, paused or in conflict are excluded: their own batch is checked again when it is reserved. Round to allocation blocks, avoid numeric overflow, and account only for recognized temporary allocations on the expected volume. Existing destinations/backups are already occupied space, not free credit. Proven renames do not allocate a second data copy.
 
 Known insufficient capacity fails before target creation. Unknown capacity produces a warning and allows the copy. Recheck file allocation before creating a temporary file; the estimate is not a reservation against other applications. `verify_space` is captured for the request and requires protocol 14 when explicitly requested from another instance.
 
@@ -286,11 +286,15 @@ Qt retries origin URL resolution through KIO at most every five seconds without 
 
 ## Journal and crash recovery
 
-The durable journal consists of `$XDG_DATA_HOME/gad/state.json` (default `~/.local/share/gad/state.json`) and `state.json.wal`. `engine/journal.rs` appends only changed jobs, persistent settings, and job IDs, with a sequence number and MD5 checksum for accidental-corruption detection. Each record is synchronized before the corresponding file operation. Startup, normal shutdown, and compaction publish an atomic full snapshot before resetting the WAL. Compaction occurs on the save following 64 records or 64 MiB. `_gad_journal_seq` prevents replaying records already compacted. An incomplete final line is ignored; complete corrupt records and sequence gaps stop loading without deleting the journal. Legacy snapshots remain readable. Stop Gad before copying both journal files and the associated `.gad-undo-*` backups. Do not hold `state` when calling `save`; the writer lock comes first. `scripts/journal_reader.py` reconstructs the durable state for diagnostics and crash tests.
+The durable journal consists of `$XDG_DATA_HOME/gad/state.json` (default `~/.local/share/gad/state.json`) and `state.json.wal`. `engine/journal.rs` appends only changed jobs, persistent settings, and job IDs, with a sequence number and MD5 checksum for accidental-corruption detection. Records are synchronized before any operation that deletes or replaces a file. Startup, normal shutdown, and compaction publish an atomic full snapshot before resetting the WAL. `_gad_journal_seq` prevents replaying records already compacted. An incomplete final line is ignored; complete corrupt records and sequence gaps stop loading without deleting the journal. Legacy snapshots remain readable. Stop Gad before copying both journal files and the associated `.gad-undo-*` backups. Do not hold `state` when calling `save`; the writer lock comes first. `scripts/journal_reader.py` reconstructs the durable state for diagnostics and crash tests.
 
 Replay preserves the exact JSON of changed jobs, applies patches, then decodes each final job into application types. A 64 KiB buffer avoids loading the entire WAL. Reaching the compaction threshold causes no write while state remains unchanged; explicit shutdown snapshots still run. Locks and synchronization before file operations are preserved. Final symlinks and nonregular files are rejected when reading too.
 
 New WAL records use `format: 2`, `jobs: null`, `full_jobs`, and `patches`. Each patch replaces a UTF-8 byte range in the exact job JSON and includes the job ID, base/result MD5 checksums, `offset`, `remove`, and `insert`. Checksums detect accidental corruption, not cryptographic authentication. Replay verifies the base, bounds, UTF-8 boundaries, resulting JSON, and identity. Never re-encode full objects between reading and patching. Cached JSON text is limited to 16 MiB total and 8 MiB per job. Oversized jobs and broad changes use full records. Cache updates happen only after successful fsync; compaction clears it, so the next base is written in full. Legacy WAL files remain readable. Older readers reject v2 records because `jobs` is null; normally quitting the new version writes a complete snapshot and clears the WAL before downgrading.
+
+During a transfer, records use `format: 3` and add `entry_patches`: the job ID, its state, `execution_order`, `rate_limit`, and only the modified rows, as `[index, row]`. The cost of a step therefore no longer depends on the number of files in the job. Readers limited to format 2 reject these records. Compaction waits for at least 64 records **and** a WAL as large as the snapshot, or 64 MiB. A record is prepared under the `state` lock, then written and synchronized without it. `save_deferred` writes without fsync only the steps that permit neither deletion nor replacement; the next `save` makes them durable. After a crash, a plain copy already published and recognized by its fingerprint is considered complete. Each record stores in `synced` the length of the log that was already durable before it. A power cut leaves null bytes where deferred records were lost: loading ignores that tail, unless a later intact record attests that the area was durable. Any other corruption blocks loading. After a refused `fsync`, the next save writes a full snapshot.
+
+Qt requests `entry_updates: true` together with `entry_deltas: true`: `job_patches` then contains the complete modified rows, and the window redraws only those rows and their folders. A client that omits this field still receives the full job.
 
 `undo::Record` captures owned staging, results, backups/original stamps, source removal, restored-source preparation, and completed recovery steps. Replaced destinations live in private `.gad-undo-*` directories on their filesystem. Keep the journal before effects that need recovery; do not treat a display path as ownership evidence.
 
@@ -346,6 +350,10 @@ Estimate remaining copy bytes at copy speed plus remaining MD5 reads at MD5 spee
 
 `retry_errors` accepts `jobs`, `entries`, and optional `exact`. Validate eligibility for the whole selection before mutation and reject active requests. Exact references from the report do not implicitly expand a folder; normal list selections do. Route selected errors through existing preparatory undo and `prepare_retry`, retaining OK/canceled/skipped/removed neighbors. Suspend merely waiting unselected entries to preserve scope. Preserve the global pause.
 
+Under a global pause, `pause_selection` with `paused:false` and `retry_selection` do not clear `State.paused`: they set `resumed` on the job, or on the rows and their parent folders. Any global pause command clears these exceptions. Suspended work releases its worker as soon as a resumed row or a restoration is waiting (`yield_wanted`): the copy saves its resume point and keeps its temporary file. A short step already under way, such as a publication, completes. After part of an unfinished job is restored, the job returns to `waiting` to finish its other rows.
+
+`src/engine/tests/chaos.rs` sends random commands, with or without killing the process, then checks the queue and every file. `GAD_CHAOS_SEEDS` and `GAD_CHAOS_FIRST` widen the search or replay a seed.
+
 A failed empty analysis uses full root validation and scanning. Reset structural ancestors whose Error state came only from a child. Recheck source/target aliases before retry. Separate incomplete undo is not converted into copying; retry-preparation failures keep references so they can be attempted again after repair. Modified outputs remain protected by undo preflight.
 
 `window_errors.cpp` is a modal, explicitly refreshed snapshot with plain-text cells and `QPlainTextEdit` details. Filtering and sorting do not change stored row references. All six buttons use theme icons with standard Qt fallbacks. Text/JSON export uses `QSaveFile`; only a complete successful write replaces the report. Export includes the whole loaded snapshot, whereas retries target displayed or selected failures.
@@ -386,6 +394,8 @@ A failed empty analysis uses full root validation and scanning. Reset structural
 | `show` | Optional `activation_token` | Display/activate the window. |
 | `background` | None | Keep the instance hidden. |
 | `paste` | Destination/context and background settings | Read the clipboard and submit work. |
+
+The answer is kept in memory in `Job.resolutions` until its row ends. `all` also settles every pending conflict of the job and changes its policy. `row_queue::Undecided` holds only later jobs that share a path with an undecided row.
 
 ```json
 {"command":"enqueue","sources":["/tmp/demo/source.txt"],"destination":"/tmp/demo/destination","mode":"copy","verify_md5":true}
@@ -445,13 +455,13 @@ The compiled `.qm` is checked in and embedded through `gad.qrc`; building or ins
 
 For persistent widgets, `I18n::localized(widget, "text", []{return GAD_TR("About");})` or `I18n::bindProperty` explicitly binds a property to its source text. `I18n::onChange` updates computed presentations such as headers, lists, reports, and transfer rendering. QPointer guards each callback owner; destroyed owners are removed, and repeated bindings for a property replace previous callbacks. Callbacks run from a snapshot after translators are installed. Displayed strings are never globally searched and replaced.
 
-The row cache includes the language: an unchanged poll still updates labels without replacing tree items. Error reports keep their loaded snapshot, rows, and selection. A conflict keeps its “apply to future conflicts” choice when only the language changes. Dates and numbers are reformatted without changing numeric values. Messages already archived by Plasma retain their original language; active job views update on the next refresh.
+The row cache includes the language: an unchanged poll still updates labels without replacing tree items. Error reports keep their loaded snapshot, rows, and selection. A conflict keeps its “apply to all conflicts” choice when only the language changes. Dates and numbers are reformatted without changing numeric values. Messages already archived by Plasma retain their original language; active job views update on the next refresh.
 
 After adding display strings, run `make translations` to synchronize sources, translate new entries in Qt Linguist, and run it again to compile the catalog and update its fingerprints. This maintenance command requires `lrelease6` or `lrelease`. `make translations-check` checks coverage, `%1` parameters, links, and fingerprints without external tools. Python tests run these checks too. Qt tests load the actual embedded catalog and verify English widgets, states, reports, preferences, and unchanged filenames/JSON exports.
 
 ## Documentation tooling
 
-The root README is a short entry point; detailed guides are maintained here. The documentation covers six languages. Each edition includes Quick Start, User Guide, Developer Guide, and 20 screenshots of its own interface in the light theme. Architecture and lifecycle diagrams have localized labels.
+The root README is a short entry point; detailed guides are maintained here. The documentation covers six languages. Each edition includes Quick Start, User Guide, Developer Guide, and 23 screenshots of its own interface in the light theme. Architecture and lifecycle diagrams have localized labels.
 
 `doc_catalog.py` identifies each source's language and audience. `build_docs.py` generates language-correct covers, same-audience language switches, relative links/fragments, and offline embedded images. `check_docs.py` validates all README/testing/guide links, captures, language metadata, and all 36 HTML/Markdown exports.
 

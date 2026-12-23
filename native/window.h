@@ -185,6 +185,7 @@ public:
 
     /// Affiche une erreur sans bloquer la réponse JSON au client ni la préparation des lots suivants.
     QJsonObject error(const QString &text);
+    void configureOption(QCheckBox *option,const QString &setting,const QString &field,bool enabled);
     /// Retire les lots encore hors du moteur et invalide leurs réponses asynchrones.
     int cancelSourcePreparation();
     /// Résout les sources dans l’ordre d’arrivée, puis utilise le même moteur que les copies locales.

@@ -16,3 +16,9 @@ def install(destination):
             folder.mkdir(parents=True, exist_ok=True)
             target = folder / (name + '.1')
             publish_bytes(target, original.read_bytes())
+
+
+def uninstall(destination):
+    """Retirer les seules pages de Gad ; les dossiers man partagés restent en place."""
+    for language in LANGUAGES:
+        (destination / (language if language != 'en' else '') / 'man1/gad.1').unlink(missing_ok=True)

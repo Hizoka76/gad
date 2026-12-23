@@ -68,7 +68,8 @@ Window::Window(bool background):deferHiddenTree(background){
     I18n::bindProperty(addFolder,"toolTip",[]{return GAD_TR("Add a folder and its contents to the transfer list.");});
     auto *paste = button([]{return GAD_TR("Clipboard files");}, "edit-paste", [this] { pasteInto(destination->text()); });
     paste->setObjectName("clipboardFilesAction");
-    paste->setShortcut(QKeySequence::Paste);
+    // Maintenir Ctrl+V ne doit ajouter les fichiers qu’une fois.
+    paste->setShortcut(QKeySequence::Paste); paste->setAutoRepeat(false);
     addAction(paste);
     I18n::bindProperty(paste,"toolTip",[]{return GAD_TR("Add files copied or cut to the clipboard, using the current destination.");});
     sourceBox->setSizePolicy(QSizePolicy::Maximum,QSizePolicy::Preferred);
@@ -102,49 +103,34 @@ Window::Window(bool background):deferHiddenTree(background){
     verifyMd5->setObjectName("verifyMd5");
     I18n::bindProperty(verifyMd5,"toolTip",[=]{return GAD_TR("Reads and compares source and destination contents before marking each file complete.\nApplies to new transfers, including those started from Dolphin.");});
     verifyMd5->setChecked(QSettings().value("verifyMd5", false).toBool());
-    engine({{"command", Protocol::Command::Configure}, {"verify_md5", verifyMd5->isChecked()}});
-    connect(verifyMd5, &QCheckBox::toggled, this, [this](bool enabled) {
-        QSettings().setValue("verifyMd5", enabled);
-        engine({{"command", Protocol::Command::Configure}, {"verify_md5", enabled}});
-    });
+    // « startup » : un choix déjà mémorisé s’applique même si le journal ne peut pas encore être écrit.
+    engine({{"command", Protocol::Command::Configure},{"startup",true}, {"verify_md5", verifyMd5->isChecked()}});
+    connect(verifyMd5,&QCheckBox::toggled,this,[this](bool enabled){configureOption(verifyMd5,"verifyMd5","verify_md5",enabled);});
     verifyProperties=I18n::localized(new QCheckBox(QString()),"text",[=]{return GAD_TR("Verify properties");});
     verifyProperties->setObjectName("verifyProperties");
     I18n::bindProperty(verifyProperties,"toolTip",[=]{return GAD_TR("Compares visible owner, group, permissions, ACLs, and extended attributes.\nReports differences or incomplete checks.\nCopies are kept with a warning; a regular move keeps the source if verification fails.\nDoes not replicate these properties.");});
     verifyProperties->setChecked(QSettings().value("verifyProperties",false).toBool());
-    engine({{"command",Protocol::Command::Configure},{"verify_properties",verifyProperties->isChecked()}});
-    connect(verifyProperties,&QCheckBox::toggled,this,[this](bool enabled){
-        QSettings().setValue("verifyProperties",enabled);
-        engine({{"command",Protocol::Command::Configure},{"verify_properties",enabled}});
-    });
+    engine({{"command",Protocol::Command::Configure},{"startup",true},{"verify_properties",verifyProperties->isChecked()}});
+    connect(verifyProperties,&QCheckBox::toggled,this,[this](bool enabled){configureOption(verifyProperties,"verifyProperties","verify_properties",enabled);});
     verifySpace=I18n::localized(new QCheckBox(QString()),"text",[=]{return GAD_TR("Check available space");});
     verifySpace->setObjectName("verifySpace");
     I18n::bindProperty(verifySpace,"toolTip",[=]{return GAD_TR("Before each batch, estimates the space needed for queued files on each volume.\nPrevious destinations remain accounted for so they can be restored.\nPrevents starting if space is insufficient.\nIf space cannot be checked, displays a warning and continues.\nExisting batches keep their settings.");});
     verifySpace->setChecked(QSettings().value("verifySpace",false).toBool());
-    engine({{"command",Protocol::Command::Configure},{"verify_space",verifySpace->isChecked()}});
-    connect(verifySpace,&QCheckBox::toggled,this,[this](bool enabled){
-        QSettings().setValue("verifySpace",enabled);
-        const auto result=engine({{"command",Protocol::Command::Configure},{"verify_space",enabled}});
-        if(result.contains("error"))error(result["error"].toString());
-    });
+    engine({{"command",Protocol::Command::Configure},{"startup",true},{"verify_space",verifySpace->isChecked()}});
+    connect(verifySpace,&QCheckBox::toggled,this,[this](bool enabled){configureOption(verifySpace,"verifySpace","verify_space",enabled);});
     keepHistory = I18n::localized(new QCheckBox(QString()),"text",[=]{return GAD_TR("Keep history");});
     keepHistory->setObjectName("keepHistory");
     I18n::bindProperty(keepHistory,"toolTip",[=]{return GAD_TR("Keeps operations between sessions.\nReplaced files are retained for restoration; clearing history removes this possibility.");});
     keepHistory->setChecked(QSettings().value("keepHistory", true).toBool());
-    engine({{"command", Protocol::Command::Configure}, {"keep_history", keepHistory->isChecked()}});
-    connect(keepHistory, &QCheckBox::toggled, this, [this](bool enabled) {
-        QSettings().setValue("keepHistory", enabled);
-        engine({{"command", Protocol::Command::Configure}, {"keep_history", enabled}});
-    });
+    engine({{"command", Protocol::Command::Configure},{"startup",true}, {"keep_history", keepHistory->isChecked()}});
+    connect(keepHistory,&QCheckBox::toggled,this,[this](bool enabled){configureOption(keepHistory,"keepHistory","keep_history",enabled);});
     // Les anciens journaux sans point compatible restent dans le parcours de remise en état.
     resumeInterrupted=I18n::localized(new QCheckBox(QString()),"text",[=]{return GAD_TR("Resume after interruption");});
     resumeInterrupted->setObjectName("resumeInterrupted");
     I18n::bindProperty(resumeInterrupted,"toolTip",[=]{return GAD_TR("Creates durable checkpoints and resumes new batches after a crash or restart.\nDeliberately canceled operations are never restarted.\nExisting batches keep their settings.");});
     resumeInterrupted->setChecked(QSettings().value("resumeInterrupted",true).toBool());
-    engine({{"command",Protocol::Command::Configure},{"resume_interrupted",resumeInterrupted->isChecked()}});
-    connect(resumeInterrupted,&QCheckBox::toggled,this,[this](bool enabled){
-        QSettings().setValue("resumeInterrupted",enabled);
-        engine({{"command",Protocol::Command::Configure},{"resume_interrupted",enabled}});
-    });
+    engine({{"command",Protocol::Command::Configure},{"startup",true},{"resume_interrupted",resumeInterrupted->isChecked()}});
+    connect(resumeInterrupted,&QCheckBox::toggled,this,[this](bool enabled){configureOption(resumeInterrupted,"resumeInterrupted","resume_interrupted",enabled);});
     // Le démarrage de session reste facultatif et se fait dans la zone de notification.
     auto *startup = I18n::localized(new QCheckBox(QString()),"text",[=]{return GAD_TR("Launch at startup");});
     startup->setObjectName("launchAtStartup");
@@ -178,7 +164,7 @@ Window::Window(bool background):deferHiddenTree(background){
     progressMessage->setChecked(QSettings().value("progressMessage",true).toBool());checks->addWidget(commandOption(progressMessage,"--progress-message / --no-progress-message"),6,0,1,2);
     connect(progressMessage,&QCheckBox::toggled,this,[this](bool visible){handle({{"command",Protocol::Command::Configure},{"gui_settings",QJsonObject{{"progressMessage",visible}}}});});
 
-    engine({{"command",Protocol::Command::Configure},{"verify_fast_move",verifyFastMove->isChecked()}});
+    engine({{"command",Protocol::Command::Configure},{"startup",true},{"verify_fast_move",verifyFastMove->isChecked()}});
     connect(verifyFastMove,&QCheckBox::toggled,this,[this](bool enabled){const auto result=handle({{"command",Protocol::Command::Configure},{"verify_fast_move",enabled}});if(result.contains("error")){QSignalBlocker blocker(verifyFastMove);verifyFastMove->setChecked(!enabled);error(result["error"].toString());}});
     // Les préférences de sélection sont figées dans chaque requête, avant une éventuelle résolution KIO.
     exclusionRules={{"include_hidden",QSettings().value("includeHidden",true).toBool()},
@@ -191,7 +177,7 @@ Window::Window(bool background):deferHiddenTree(background){
     allowDuplication=I18n::localized(new QCheckBox,"text",[]{return GAD_TR("Allow duplication in the same folder");});allowDuplication->setObjectName("allowDuplication");
     I18n::bindProperty(allowDuplication,"toolTip",[]{return GAD_TR("Copying into the source folder creates name_copied1, name_copied2, etc.\nFile extensions are preserved.\nApplies to new copies only; moves are not duplicated.");});
     allowDuplication->setChecked(QSettings().value("allowDuplication",false).toBool());checks->addWidget(commandOption(allowDuplication,"--allow-duplication / --no-allow-duplication"),3,0,1,2);
-    engine({{"command",Protocol::Command::Configure},{"allow_duplication",allowDuplication->isChecked()}});
+    engine({{"command",Protocol::Command::Configure},{"startup",true},{"allow_duplication",allowDuplication->isChecked()}});
     connect(allowDuplication,&QCheckBox::toggled,this,[this](bool enabled){
         const auto result=handle({{"command",Protocol::Command::Configure},{"allow_duplication",enabled}});
         if(result.contains("error")){QSignalBlocker blocker(allowDuplication);allowDuplication->setChecked(!enabled);error(result["error"].toString());}
@@ -204,11 +190,11 @@ Window::Window(bool background):deferHiddenTree(background){
     selectionOptions->addWidget(commandHint("conflictPolicy","--conflict-policy ask|skip|newer|rename"));
     I18n::bindProperty(conflictPolicy,"toolTip",[]{return GAD_TR("Applies to new requests and is saved in profiles.\nExisting folders are merged.\nOlder means a strictly earlier modification time; equal or newer files are kept.\nUnreadable dates or symbolic links stop the file instead of replacing it automatically.");});
     conflictPolicy->setCurrentIndex(qMax(0,conflictPolicy->findData(QSettings().value("conflictPolicy","ask"))));
-    engine({{"command",Protocol::Command::Configure},{"conflict_policy",conflictPolicy->currentData().toString()}});
+    engine({{"command",Protocol::Command::Configure},{"startup",true},{"conflict_policy",conflictPolicy->currentData().toString()}});
     connect(conflictPolicy,qOverload<int>(&QComboBox::currentIndexChanged),this,[this]{const auto result=handle({{"command",Protocol::Command::Configure},{"conflict_policy",conflictPolicy->currentData().toString()}});if(result.contains("error")){QSignalBlocker blocker(conflictPolicy);conflictPolicy->setCurrentIndex(qMax(0,conflictPolicy->findData(QSettings().value("conflictPolicy","ask"))));error(result["error"].toString());}});
     exclusionSummary=new QLabel;exclusionSummary->setObjectName("exclusionSummary");exclusionSummary->setTextFormat(Qt::PlainText);settingsLayout->addLayout(selectionOptions);
     I18n::onChange(exclusionSummary,"rules",[this]{updateExclusionSummary();});
-    const auto exclusionsConfigured=engine({{"command",Protocol::Command::Configure},{"exclusions",exclusionRules}});
+    const auto exclusionsConfigured=engine({{"command",Protocol::Command::Configure},{"startup",true},{"exclusions",exclusionRules}});
     if(exclusionsConfigured.contains("error")){const auto message=exclusionsConfigured["error"].toString();QTimer::singleShot(0,this,[this,message]{error(message);});}
     connect(includeHidden,&QCheckBox::toggled,this,[this](bool enabled){
         auto rules=exclusionRules;rules["include_hidden"]=enabled;
@@ -222,7 +208,7 @@ Window::Window(bool background):deferHiddenTree(background){
     I18n::bindProperty(globalRate,"suffix",[=]{return GAD_TR(" MiB/s");});I18n::bindProperty(globalRate,"specialValueText",[=]{return GAD_TR("Unlimited");});globalRate->setKeyboardTracking(false);
     I18n::bindProperty(globalRate,"toolTip",[=]{return GAD_TR("Total speed limit for copies and moves that copy data.\n0 = unlimited.\nCan be changed during transfers; fast renames are not throttled.");});
     globalRate->setValue(QSettings().value("rateLimit",0).toLongLong()/1048576.0);
-    engine({{"command",Protocol::Command::Configure},{"rate_limit",qRound64(globalRate->value()*1048576)}});
+    engine({{"command",Protocol::Command::Configure},{"startup",true},{"rate_limit",qRound64(globalRate->value()*1048576)}});
     connect(globalRate,&QDoubleSpinBox::valueChanged,this,[this](double value){
         const auto bytes=qRound64(value*1048576);
         const auto result=engine({{"command",Protocol::Command::Configure},{"rate_limit",bytes}});
@@ -421,6 +407,8 @@ Window::Window(bool background):deferHiddenTree(background){
     I18n::bindProperty(locate,"toolTip",[]{return GAD_TR("Select the file awaiting conflict resolution in the list.");});
     connect(locate,&QPushButton::clicked,this,[this] {
         const auto id=conflictJob; const int index=conflictIndex;
+        // La recherche d’historique pourrait masquer la cible malgré les filtres de colonnes vidés.
+        findChild<QPushButton *>("historySearchButton")->setChecked(false);
         // Changer le filtre peut rafraîchir l’état : retrouver l’item ensuite, par son identifiant stable.
         static_cast<TransferTree *>(tree)->clearHeaderFilters();
         auto *row=entryRow(id,index);if(!row)return;
@@ -440,7 +428,7 @@ Window::Window(bool background):deferHiddenTree(background){
     for (const auto &choice : QList<QPair<std::function<QString()>, QString>>{{[]{return GAD_TR("Keep existing file");}, "skip"}, {[]{return GAD_TR("Keep both");}, "rename"}, {[]{return GAD_TR("Replace existing file");}, "replace"}}) {
         auto *button = I18n::localized(new QPushButton(QIcon::fromTheme(choice.second=="skip"?"media-skip-forward":choice.second=="rename"?"edit-rename":"document-save"),QString()),"text",choice.first);
         button->setObjectName("resolveConflict_"+choice.second); button->setAutoDefault(false);
-        I18n::bindProperty(button,"toolTip",[=]{return choice.second=="skip"?GAD_TR("Skips this file and keeps its source, including during moves."):choice.second=="rename"?GAD_TR("Creates a copy using an available name, such as “file (copy 1).ext”."):GAD_TR("Replaces the destination with the source.\nThe previous destination is retained in the restoration journal.");});
+        I18n::bindProperty(button,"toolTip",[=]{return choice.second=="skip"?GAD_TR("Skips this file and keeps its source, including during moves."):choice.second=="rename"?GAD_TR("Creates a copy using an available name, such as “file (1).ext”."):GAD_TR("Replaces the destination with the source.\nThe previous destination is retained in the restoration journal.");});
         choices->addWidget(button);
         connect(button, &QPushButton::clicked, this, [this, choice] {
             // L’indice permet au moteur de refuser une réponse devenue périmée avant ce clic.
@@ -473,12 +461,14 @@ Window::Window(bool background):deferHiddenTree(background){
         {QSignalBlocker blocker(dolphinShortcut);dolphinShortcut->setChecked(!enabled);}
         configureDolphin(enabled,[this](const QJsonObject &result){if(result.contains("error"))error(result["error"].toString());});
     });
-    auto *konquerorShortcut=I18n::localized(new QCheckBox,"text",[]{return GAD_TR("Ctrl+V with Gad in Konqueror");});konquerorShortcut->setObjectName("konquerorShortcut");shortcutOptions->addWidget(commandOption(konquerorShortcut,"--konqueror-ctrl-v / --no-konqueror-ctrl-v"));
+    auto *konquerorShortcut=I18n::localized(new QCheckBox,"text",[]{return GAD_TR("Ctrl+V with Gad in Konqueror");});konquerorShortcut->setObjectName("konquerorShortcut");auto *konquerorOption=commandOption(konquerorShortcut,"--konqueror-ctrl-v / --no-konqueror-ctrl-v");shortcutOptions->addWidget(konquerorOption);
     I18n::bindProperty(konquerorShortcut,"toolTip",[]{return GAD_TR("Applies to Konqueror launched with Gad. Text pastes remain native.");});
     konquerorShortcut->setChecked(QSettings().value("konquerorCtrlV",true).toBool());
     connect(konquerorShortcut,&QCheckBox::toggled,this,[](bool enabled){QSettings settings;settings.setValue("konquerorCtrlV",enabled);settings.sync();});
     auto *openKonqueror=I18n::localized(new QPushButton(QIcon::fromTheme("konqueror",style()->standardIcon(QStyle::SP_DirIcon)),QString()),"text",[]{return GAD_TR("Open Konqueror with Gad");});openKonqueror->setObjectName("openKonqueror");shortcutOptions->addWidget(openKonqueror);
     const auto konquerorLauncher=QStandardPaths::findExecutable("gad-konqueror");openKonqueror->setEnabled(!konquerorLauncher.isEmpty() && !QStandardPaths::findExecutable("konqueror").isEmpty());
+    // Le module se compile depuis les sources : sans lui, ces réglages n’auraient aucun effet.
+    if(konquerorLauncher.isEmpty()){konquerorOption->hide();openKonqueror->hide();}
     connect(openKonqueror,&QPushButton::clicked,this,[this,konquerorLauncher]{if(!QProcess::startDetached(konquerorLauncher,{}))error(GAD_TR("Unable to start Konqueror."));});
     auto *krusaderShortcut=I18n::localized(new QCheckBox,"text",[]{return GAD_TR("Ctrl+V with Gad in Krusader");});krusaderShortcut->setObjectName("krusaderShortcut");shortcutOptions->addWidget(commandOption(krusaderShortcut,"--krusader-ctrl-v / --no-krusader-ctrl-v"));
     krusaderShortcut->setEnabled(!QStandardPaths::findExecutable("krusader").isEmpty());
@@ -510,7 +500,8 @@ Window::Window(bool background):deferHiddenTree(background){
     connect(open, &QAction::triggered, this, [this] { showMainWindow(); });
     trayPause = I18n::localized(trayMenu->addAction(QString()),"text",[=]{return GAD_TR("Pause all");});
     connect(trayPause, &QAction::triggered, this, [this] {
-        engine({{"command", Protocol::Command::Pause}, {"paused", !paused}}); refresh();
+        // Même règle que le bouton principal : une file seulement préparée se lance, sans pause inversée.
+        if(pause->isEnabled())pause->click();
     });
     trayMenu->addSeparator();
     auto *quit = I18n::localized(trayMenu->addAction(QString()),"text",[=]{return GAD_TR("Quit Gad");}); quit->setIcon(QIcon::fromTheme("application-exit",style()->standardIcon(QStyle::SP_DialogCloseButton)));
@@ -539,14 +530,16 @@ Window::Window(bool background):deferHiddenTree(background){
     auto *timer = new QTimer(this);timer->setObjectName("queueRefreshTimer");timer->setInterval(400);
     // Les petits renommages sont affichés vite ; les grands arbres gardent une cadence modérée pour préserver le moteur.
     connect(timer,&QTimer::timeout,this,[this,timer]{
-        refresh();bool quick=false;
+        QElapsedTimer cost;cost.start();refresh();const auto spent=cost.elapsed();bool quick=false;
         for(const auto &value:state["jobs"].toArray()) {
             const auto job=value.toObject();const auto status=job["state"].toString();
             quick |= status==Protocol::State::Scanning ||
-                (!paused && !job["paused"].toBool() && !job["start_required"].toBool() && !job["cancel"].toBool() && job["fast_move"].toBool() && job["entries"].toArray().size()<=2048 &&
+                (!Protocol::jobPaused(paused,job) && !job["start_required"].toBool() && !job["cancel"].toBool() && job["fast_move"].toBool() && job["entries"].toArray().size()<=2048 &&
                  (status==Protocol::State::Waiting || status==Protocol::State::Running || status==Protocol::State::Verifying));
         }
-        timer->setInterval(quick?50:400);
+        // Sur un très gros lot, espacer les rafraîchissements selon leur durée laisse toujours
+        // la plus grande partie du temps aux clics et à l’affichage.
+        timer->setInterval(int(qMax<qint64>(quick?50:400,qMin<qint64>(spent*4,3000))));
     });timer->start();
     connect(tray,&QSystemTrayIcon::messageClicked,this,[this]{showMainWindow();});
     qApp->installEventFilter(this);
@@ -667,11 +660,12 @@ bool Window::eventFilter(QObject *object, QEvent *event){
     if (widget && (widget == this || isAncestorOf(widget)) && widget->window() == this
         && (event->type() == QEvent::ShortcutOverride || event->type() == QEvent::KeyPress)) {
         const auto *key = static_cast<QKeyEvent *>(event);
-        const auto *mime = QApplication::clipboard()->mimeData();
-        const bool files = mime && (mime->hasUrls() || mime->hasFormat("application/x-kde4-urilist") || mime->hasFormat("x-special/gnome-copied-files"));
-        if (key->matches(QKeySequence::Paste) && files) {
+        // Ne consulter le presse-papiers, parfois lent, que pour cette touche.
+        const auto *mime = key->matches(QKeySequence::Paste) ? QApplication::clipboard()->mimeData() : nullptr;
+        if (mime && (mime->hasUrls() || mime->hasFormat("application/x-kde4-urilist") || mime->hasFormat("x-special/gnome-copied-files"))) {
             event->accept();
-            if (event->type() == QEvent::KeyPress) pasteInto(destination->text());
+            // Maintenir Ctrl+V ne doit ajouter les fichiers qu’une fois.
+            if (event->type() == QEvent::KeyPress && !key->isAutoRepeat()) pasteInto(destination->text());
             return true;
         }
     }

@@ -122,7 +122,7 @@ QJsonObject Window::enqueue(const QStringList &sources){
 
 /// L’ajout dans Gad suit la préparation manuelle ; le collage externe conserve son démarrage immédiat.
 QJsonObject Window::pasteInto(const QString &path, bool background){
-    destination->setText(path);
+    // Le champ Destination ne change qu’une fois l’ajout accepté, dans handle().
     const auto files = Clipboard::current();
     if (!files.error.isEmpty()) return error(files.error);
     auto request = Clipboard::request(files, path);
@@ -140,6 +140,16 @@ QJsonObject Window::error(const QString &text){
     // Un chemin contenant des balises reste un nom de fichier, jamais du texte enrichi.
     dialog->setTextFormat(Qt::PlainText);dialog->open();
     return {{"error",text}};
+}
+
+/// Une option refusée par le moteur reprend sa valeur précédente au lieu d’afficher un réglage inactif.
+void Window::configureOption(QCheckBox *option,const QString &setting,const QString &field,bool enabled){
+    const auto result=engine({{"command",Protocol::Command::Configure},{field,enabled}});
+    if(result.contains("error")) {
+        const QSignalBlocker blocker(option);option->setChecked(!enabled);
+        error(result["error"].toString());return;
+    }
+    QSettings().setValue(setting,enabled);
 }
 
 /// Retire les lots encore hors du moteur et invalide leurs réponses asynchrones.

@@ -6,6 +6,8 @@ import shutil
 import subprocess
 from dolphin_shortcut import configure
 from dolphin_integration import restore_launcher
+from install_docs import uninstall as uninstall_documentation
+from install_manpages import uninstall as uninstall_manuals
 
 from krusader_shortcut import configure as configure_krusader
 
@@ -39,6 +41,8 @@ def uninstall():
                  data_dir / "gad/krusader-paste.json"]:
         path.unlink(missing_ok=True)
     shutil.rmtree(data_dir / "gad/konqueror", ignore_errors=True)
+    uninstall_documentation(data_dir / "gad/docs")
+    uninstall_manuals(data_dir / "man")
     # Retirer aussi l’association gad:// du cache MIME, comme lors de l’installation.
     if cache := shutil.which("update-desktop-database"):
         subprocess.run([cache, str(data_dir / "applications")], check=False)

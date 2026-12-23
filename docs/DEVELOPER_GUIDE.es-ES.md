@@ -1,6 +1,6 @@
 # Gad — Guía de desarrollo {#gad-developer-guide}
 
-Versión documentada: **0.4.0**, protocolo **35**, 12 de noviembre de 2026.
+Versión documentada: **0.5.0**, protocolo **35**, 23 de diciembre de 2026.
 
 Gad significa **Gestionnaire Avancé de Duplication**; su lema es **Gad, il copie.** Esta guía describe la implementación en este repositorio. El código sigue teniendo autoridad para los campos exactos y los valores predeterminados.
 
@@ -148,7 +148,7 @@ La recuperación de fallas duradera está deshabilitada para los destinos de KIO
 
 `enqueue` valida la estructura de la solicitud, las fuentes, las opciones y los metadatos de origen, reserva una ID monótona en `scanning`, la conserva e inicia la preparación fuera del subproceso de la interfaz de usuario.
 
-Valide el destino y las raíces, rechace las autocopias y los alias de montaje no válidos, escanee las carpetas antes que sus hijos en orden determinista e identifique los recursos del disco. Los archivos especiales no compatibles y los nombres fuera del contrato UTF-8 fallan explícitamente. Los enlaces simbólicos son entradas, no directorios de origen atravesados ​​de forma recursiva.
+Valide el destino y las raíces, rechace las autocopias y los alias de montaje no válidos, escanee las carpetas antes que sus hijos en orden determinista e identifique los recursos del disco. Los archivos especiales no compatibles, los elementos ilegibles y los nombres fuera del contrato UTF-8 se convierten en entradas `error` de tipo `unscanned`; el resto del árbol continúa y un reintento vuelve a analizarlos. Una raíz ausente o un dispositivo perdido sigue haciendo fallar toda la solicitud. Los enlaces simbólicos son entradas, no directorios de origen atravesados ​​de forma recursiva.
 
 **Ningún archivo en una solicitud se copia hasta que finalice su validación inicial y escaneo.** El error de preparación produce un error en lugar de iniciar un grupo parcialmente analizado.
 
@@ -206,7 +206,7 @@ Las dependencias de destino sin procesar y normalizadas protegen el orden de ree
 | `device_waiting` | Falta montura conocida; Se conservan datos parciales. |
 | `running` | Un trabajador está procesando la solicitud/entrada. |
 | `verifying` | Relecturas independientes de MD5. |
-| `conflict` | Se requiere una decisión de expediente. |
+| `conflict` | Entrada: se requiere una decisión sobre un archivo. Lote: solo quedan entradas sin decidir; ningún trabajador está ocupado. |
 | `skipped` | Entrada excluida; la fuente permanece. |
 | `done` | Terminado. |
 | `error` | Un fracaso documentado. |
@@ -254,13 +254,13 @@ No verifique un archivo temporal y vuelva a crear otro para su publicación. Los
 
 `properties.rs` lee UID/GID, bits de modo `07777` y atributos expuestos por `llistxattr`/`lgetxattr`, sin seguir el enlace simbólico final. Las comprobaciones de identidad/hora rechazan instantáneas inconsistentes. El crecimiento de atributos se vuelve a intentar como máximo tres veces. Los buffers están limitados a 64 KiB cada uno, con valores totales de 8 MiB por captura. Las ACL POSIX utilizan `system.posix_acl_access` y `system.posix_acl_default`.
 
-Los valores permanecen en la memoria, no en JSON. El informe guardado contiene `status` (`ok`, `different` o `unavailable`), `differences` y `unavailable`. Los permisos faltantes no equivalen a atributos ausentes; pueden coexistir diferencias conocidas y comprobaciones incompletas. Los atributos protegidos que no figuran completamente en la lista no se pueden auditar. Las fechas están fuera de esta comparación.
+Los valores permanecen en la memoria, no en JSON. El informe guardado contiene `status` (`ok`, `different` o `unavailable`), `differences` y `unavailable`. Los permisos faltantes no equivalen a atributos ausentes; pueden coexistir diferencias conocidas y comprobaciones incompletas. Los atributos protegidos que no figuran completamente en la lista no se pueden auditar. Las fechas están fuera de esta comparación. Al copiar solo se reproducen los atributos `user.*`, en la medida de lo posible; las fechas de las carpetas se aplican cuando termina su contenido y se anotan en `Record.folder_date` para que la restauración las reconozca.
 
 Las copias pueden terminar con advertencias de propiedad. Los movimientos de copiar y eliminar preservan la fuente en caso de una verificación fallida, y los efectos previos y posteriores a la publicación se manejan por separado. Los cambios de nombre permanecen habilitados; una advertencia después de cambiar el nombre no afirma que la ruta de origen todavía exista. Las instantáneas de propiedades de todo el árbol recurren al procesamiento por entrada por encima de la estimación limitada de 32 MiB.
 
 ### controles de espacio {#space-checks}
 
-`space.rs` estima las asignaciones restantes en el trabajo analizado en cola y en pausa que comparte un volumen. Redondee a bloques de asignación, evite el desbordamiento numérico y contabilice solo las asignaciones temporales reconocidas en el volumen esperado. Los destinos/copias de seguridad existentes ya son espacio ocupado, no crédito gratuito. Los cambios de nombre probados no asignan una segunda copia de datos.
+`space.rs` estima por volumen las asignaciones restantes del lote que empieza, de las líneas anteriores en la cola y del lote que ya está escribiendo. Las líneas posteriores, en pausa o en conflicto no cuentan: su lote se vuelve a comprobar al reservarse. Redondee a bloques de asignación, evite el desbordamiento numérico y contabilice solo las asignaciones temporales reconocidas en el volumen esperado. Los destinos/copias de seguridad existentes ya son espacio ocupado, no crédito gratuito. Los cambios de nombre probados no asignan una segunda copia de datos.
 
 La capacidad insuficiente conocida falla antes de la creación del destino. Capacidad desconocida produce un aviso y permite la copia. Vuelva a verificar la asignación de archivos antes de crear un archivo temporal; el presupuesto no constituye una reserva frente a otras solicitudes. `verify_space` se captura para la solicitud y requiere el protocolo 14 cuando se solicita explícitamente desde otra instancia.
 
@@ -286,11 +286,15 @@ Qt vuelve a intentar la resolución de la URL de origen a través de KIO como m�
 
 ## Diario y recuperación tras un fallo {#journal-and-crash-recovery}
 
-El diario persistente consta de `$XDG_DATA_HOME/gad/state.json` (por defecto `~/.local/share/gad/state.json`) y `state.json.wal`. `engine/journal.rs` añade solo los lotes modificados, los ajustes y los identificadores, con secuencia y suma MD5 para detectar daños accidentales. Cada registro se sincroniza antes de la operación de archivo correspondiente. El inicio, el cierre normal y la compactación publican primero una instantánea completa atómica y después vacían el WAL. La compactación se realiza al guardar después de 64 registros o 64 MiB. `_gad_journal_seq` evita reproducir registros ya compactados. Se ignora una última línea incompleta; los registros completos dañados o los saltos de secuencia detienen la carga sin borrar el diario. Las instantáneas antiguas siguen siendo legibles. Cierre Gad antes de copiar ambos archivos y las copias `.gad-undo-*` asociadas. No mantenga el bloqueo de `state` al llamar a `save`; primero se toma el bloqueo del escritor. `scripts/journal_reader.py` reconstruye el estado persistente.
+El diario persistente consta de `$XDG_DATA_HOME/gad/state.json` (por defecto `~/.local/share/gad/state.json`) y `state.json.wal`. `engine/journal.rs` añade solo los lotes modificados, los ajustes y los identificadores, con secuencia y suma MD5 para detectar daños accidentales. Los registros se sincronizan antes de eliminar o reemplazar cualquier archivo. El inicio, el cierre normal y la compactación publican primero una instantánea completa atómica y después vacían el WAL. `_gad_journal_seq` evita reproducir registros ya compactados. Se ignora una última línea incompleta; los registros completos dañados o los saltos de secuencia detienen la carga sin borrar el diario. Las instantáneas antiguas siguen siendo legibles. Cierre Gad antes de copiar ambos archivos y las copias `.gad-undo-*` asociadas. No mantenga el bloqueo de `state` al llamar a `save`; primero se toma el bloqueo del escritor. `scripts/journal_reader.py` reconstruye el estado persistente.
 
 La lectura conserva el JSON exacto de los lotes modificados, aplica los deltas y decodifica su versión final en los tipos de la aplicación. Un búfer de 64 KiB evita cargar todo el WAL. No se compacta un estado sin cambios; las instantáneas explícitas al cerrar siguen ejecutándose. Se conservan los bloqueos y sincronizaciones antes de las operaciones de archivo. La lectura rechaza enlaces finales y archivos no regulares.
 
 Los registros nuevos usan `format: 2`, `jobs: null`, `full_jobs` y `patches`. Cada delta reemplaza un intervalo de bytes UTF-8 del JSON exacto del lote y contiene su ID, sumas MD5 de base y resultado, `offset`, `remove` e `insert`. Las sumas detectan daños accidentales, sin autenticar los datos. Se comprueban la base, los límites UTF-8, el JSON y la identidad. No vuelva a codificar los objetos completos antes de aplicar deltas. La caché admite 16 MiB de texto JSON en total y 8 MiB por lote; los lotes mayores o cambios amplios se guardan completos. Solo se actualiza tras fsync correcto y se vacía al compactar: la siguiente base se escribe completa. Se leen los WAL antiguos; los lectores antiguos rechazan v2 por `jobs: null`. Cierre normalmente la versión nueva para publicar una instantánea completa y vaciar el WAL antes de volver a una versión anterior.
+
+Durante una transferencia, los registros usan `format: 3` y añaden `entry_patches`: el ID del lote, su estado, `execution_order`, `rate_limit` y solo las filas modificadas, como `[índice, fila]`. El coste de un paso ya no depende del número de archivos del lote. Los lectores limitados al formato 2 rechazan estos registros. La compactación espera al menos 64 registros **y** un WAL tan grande como la instantánea, o 64 MiB. El registro se prepara con el bloqueo `state` y después se escribe y sincroniza sin él. `save_deferred` escribe sin fsync solo los pasos que no permiten eliminar ni reemplazar; el siguiente `save` los hace duraderos. Tras un cierre brusco, una copia simple ya publicada y reconocida por su huella se considera terminada. Cada registro guarda en `synced` la longitud del diario que ya era duradera antes de él. Un corte de corriente deja bytes nulos en lugar de los registros diferidos perdidos: la carga ignora ese final, salvo si un registro intacto posterior demuestra que la zona era duradera. Cualquier otra corrupción bloquea la carga. Tras un `fsync` rechazado, el siguiente guardado escribe una instantánea completa.
+
+Qt solicita `entry_updates: true` junto con `entry_deltas: true`: `job_patches` contiene entonces las filas modificadas completas y la ventana solo redibuja esas filas y sus carpetas. Un cliente que omite este campo sigue recibiendo el lote completo.
 
 `undo::Record` captura la puesta en escena propia, los resultados, las copias de seguridad/sellos originales, la eliminación de la fuente, la preparación de la fuente restaurada y los pasos de recuperación completados. Los destinos reemplazados se encuentran en directorios privados `.gad-undo-*` en su sistema de archivos. Mantenga el diario antes de los efectos que necesitan recuperación; no trate una ruta de visualización como evidencia de propiedad.
 
@@ -346,6 +350,10 @@ Calcule los bytes de copia restantes a la velocidad de copia más las lecturas r
 
 `retry_errors` acepta `jobs`, `entries` y `exact` opcional. Valide la elegibilidad para toda la selección antes de la mutación y rechace las solicitudes activas. Las referencias exactas del informe no expanden implícitamente una carpeta; las selecciones de lista normales lo hacen. Enrute los errores seleccionados a través de la deshacer preparatoria existente y `prepare_retry`, conservando los vecinos correctos/cancelados/omitidos/eliminados. Suspenda simplemente esperar entradas no seleccionadas para preservar el alcance. Preservar la pausa global.
 
+Con la pausa global, `pause_selection` con `paused:false` y `retry_selection` no quitan `State.paused`: marcan `resumed` en el lote, o en las filas y sus carpetas superiores. Cualquier orden de pausa global borra estas excepciones. Un trabajo suspendido libera su hilo en cuanto espera una fila reanudada o una restauración (`yield_wanted`): la copia guarda su punto de reanudación y conserva su archivo temporal. Un paso breve ya iniciado, como una publicación, termina. Tras restaurar una parte de un lote inacabado, este vuelve a `waiting` para terminar sus demás filas.
+
+`src/engine/tests/chaos.rs` envía órdenes aleatorias, con o sin matar el proceso, y después comprueba la cola y cada archivo. `GAD_CHAOS_SEEDS` y `GAD_CHAOS_FIRST` amplían la búsqueda o repiten una semilla.
+
 Un análisis vacío fallido utiliza validación y escaneo de raíz completos. Restablecer los ancestros estructurales cuyo estado de error provino solo de un niño. Vuelva a verificar los alias de origen/destino antes de volver a intentarlo. La función de deshacer incompleta por separado no se convierte en copia; Los fallos en la preparación de reintentos mantienen las referencias para que se puedan intentar nuevamente después de la reparación. Las salidas modificadas permanecen protegidas mediante la verificación previa de deshacer.
 
 `window_errors.cpp` es una instantánea no modal, actualizada explícitamente con celdas de texto sin formato y detalles de `QPlainTextEdit`. El filtrado y la clasificación no cambian las referencias de filas almacenadas. Los seis botones utilizan íconos temáticos con respaldos estándar Qt. La exportación de texto/JSON utiliza `QSaveFile`; sólo una escritura completa y exitosa reemplaza el informe. La exportación incluye toda la instantánea cargada, mientras que los reintentos se centran en errores mostrados o seleccionados.
@@ -386,6 +394,8 @@ Un análisis vacío fallido utiliza validación y escaneo de raíz completos. Re
 | `show` | Opcional `activation_token` | Mostrar/activar la ventana. |
 | `background` | Ninguno | Mantenga la instancia oculta. |
 | `paste` | Configuración de destino/contexto y fondo | Lea el portapapeles y envíe el trabajo. |
+
+La respuesta se guarda en memoria en `Job.resolutions` hasta que termina su fila. `all` también resuelve todos los conflictos pendientes del lote y cambia su política. `row_queue::Undecided` solo retiene los lotes posteriores que comparten una ruta con una fila sin decidir.
 
 ```json
 {"command":"enqueue","sources":["/tmp/demo/source.txt"],"destination":"/tmp/demo/destination","mode":"copy","verify_md5":true}
@@ -445,13 +455,13 @@ El `.qm` compilado se registra e incrusta a través de `gad.qrc`; Para crear o i
 
 Para widgets persistentes, `I18n::localized(widget, "text", []{return GAD_TR("About");})` o `I18n::bindProperty` vincula explícitamente una propiedad a su texto fuente. `I18n::onChange` actualiza presentaciones calculadas como encabezados, listas, informes y renderizado de transferencias. QPointer protege a cada propietario de devolución de llamada; los propietarios destruidos se eliminan y los enlaces repetidos para una propiedad reemplazan las devoluciones de llamada anteriores. Las devoluciones de llamadas se ejecutan desde una instantánea después de instalar los traductores. Las cadenas mostradas nunca se buscan ni reemplazan globalmente.
 
-La caché de filas incluye el idioma: una encuesta sin cambios aún actualiza las etiquetas sin reemplazar los elementos del árbol. Los informes de errores mantienen la instantánea, las filas y la selección cargadas. Un conflicto mantiene su opción de “aplicarse a conflictos futuros” cuando solo cambia el lenguaje. Las fechas y los números se reformatean sin cambiar los valores numéricos. Los mensajes ya archivados por Plasma conservan su idioma original; Las vistas de trabajos activos se actualizan en la siguiente actualización.
+La caché de filas incluye el idioma: una encuesta sin cambios aún actualiza las etiquetas sin reemplazar los elementos del árbol. Los informes de errores mantienen la instantánea, las filas y la selección cargadas. Un conflicto mantiene su opción de “aplicar a todos los conflictos” cuando solo cambia el lenguaje. Las fechas y los números se reformatean sin cambiar los valores numéricos. Los mensajes ya archivados por Plasma conservan su idioma original; Las vistas de trabajos activos se actualizan en la siguiente actualización.
 
 Después de agregar cadenas de visualización, ejecute `make translations` para sincronizar fuentes, traduzca nuevas entradas en Qt Linguist y ejecútelo nuevamente para compilar el catálogo y actualizar sus huellas digitales. Este comando de mantenimiento requiere `lrelease6` o `lrelease`. `make translations-check` verifica la cobertura, los parámetros, los enlaces y las huellas digitales de `%1` sin herramientas externas. Las pruebas de Python también ejecutan estas comprobaciones. Las pruebas Qt cargan el catálogo integrado real y verifican los widgets, estados, informes, preferencias y exportaciones de nombres de archivo/JSON sin cambios en inglés.
 
 ## Herramientas de documentación {#documentation-tooling}
 
-El archivo README raíz es un punto de entrada breve; Aquí se mantienen guías detalladas. La documentación cubre seis idiomas. Cada edición incluye Inicio rápido, Guía del usuario, Guía del desarrollador y 20 capturas de pantalla de su propia interfaz en el tema ligero. Los diagramas de arquitectura y ciclo de vida tienen etiquetas localizadas.
+El archivo README raíz es un punto de entrada breve; Aquí se mantienen guías detalladas. La documentación cubre seis idiomas. Cada edición incluye Inicio rápido, Guía del usuario, Guía del desarrollador y 23 capturas de pantalla de su propia interfaz en el tema ligero. Los diagramas de arquitectura y ciclo de vida tienen etiquetas localizadas.
 
 `doc_catalog.py` identifica el idioma y la audiencia de cada fuente. `build_docs.py` genera portadas con lenguaje correcto, cambios de idioma para la misma audiencia, enlaces/fragmentos relativos e imágenes incrustadas sin conexión. `check_docs.py` valida todos los enlaces README/pruebas/guía, capturas, metadatos de idioma y las 36 exportaciones HTML/Markdown.
 

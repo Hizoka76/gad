@@ -4,139 +4,139 @@
       "file": "01-overview.png",
       "height": 1240,
       "width": 2480,
-      "sha256": "5a09b2b7959a225c23df71d37c8a81dc59c0375d0aefec4e2c4551ef216c1487"
+      "sha256": "1875a9ff8dc4aa582270e117f25a67314d55072d59a1cab1685e6adaf126da1a"
     },
     {
       "file": "02-sources-options.png",
       "height": 1480,
       "width": 1600,
-      "sha256": "77bc6ce3f7aac1497708efa6623a9b736d0ddc43ad19711abf93be2b65a032e0"
+      "sha256": "faae164c60517631e0ff95c5ce34ee8e1f44c355cc88374a8275bb14aa072b3f"
     },
     {
       "file": "14-shortcut-options.png",
       "height": 1480,
       "width": 1600,
-      "sha256": "a882b3685ed565e9ed02e4e106f810c9fbdad6f013ea965055db98b57f4b0134"
+      "sha256": "f21ec12df6b4c3ef91ba482a59dd0a179114ced8df3acab49ea6f92678d8efc1"
     },
     {
       "file": "03-pause.png",
       "height": 1240,
       "width": 2480,
-      "sha256": "6a9ea7968c5eb0b9348724736c4655e9e02eb85b371a0788641881b1c7a94216"
+      "sha256": "7bd02856eab186a5852e7dea086dce37219413726151b5d49f8e0ef01494f89f"
     },
     {
       "file": "04-cancellation-menu.png",
       "height": 264,
       "width": 522,
-      "sha256": "40d022042a1a9c7da36f66279f98252880c6f70d9b5122dc50626384eafde435"
+      "sha256": "056b6844ceedb9a5a2042fa8276644907bd81050f637a4fa6153a8d153650de6"
     },
     {
       "file": "05-context-menu.png",
       "height": 868,
       "width": 640,
-      "sha256": "1adb51341a21dce734cc6d77182260e7a6a986ef7c4c98864007105c031b43d7"
+      "sha256": "32a8d78c7f447612d65c25759f3efcf57a7b514221dd664f126aadc211fc58e3"
     },
     {
       "file": "06-filters.png",
       "height": 548,
       "width": 536,
-      "sha256": "2c7ea668c2dc65c3db1406f4fed84784d734d17fc2821e3e4c2599d0e1f3331c"
+      "sha256": "63cf33736d8957f3eb98c0fe50d2e37e4bd48722ad488e52b0d3669d43f10c51"
     },
     {
       "file": "07-md5-verification.png",
       "height": 1240,
       "width": 2480,
-      "sha256": "4c8ec5cd411e16268d7334d799b95436067a9c7e7e88a43aef69e14a50c988fc"
+      "sha256": "05dc515ce3b3b37af418502deb5d9d3be2ee0705d770b4b261c5d9de1db3e4fe"
     },
     {
       "file": "08-conflict.png",
       "height": 1240,
       "width": 2480,
-      "sha256": "7582b7d947b0a6345031eec296abea303f5b91e5464f7efa4a18493b90ce7929"
+      "sha256": "287fd87396c19db0034f6a239680e8634b8dd8927c60acae3457ce39795003a4"
     },
     {
       "file": "09-tray-menu.png",
       "height": 200,
       "width": 430,
-      "sha256": "bb27dd7e9ffaced3b6b2951b46fbf19f826758bd20a12222639993938e597d0d"
+      "sha256": "7ce1e77f5d2923e196a6e1562aa7e46a1cab1c18683aaa2fda0e319eee3111cb"
     },
     {
       "file": "10-about.png",
       "height": 632,
       "width": 804,
-      "sha256": "596e842a1fae60306c65e2fecb74b76cbde68e3ae07e064467282530226c03cc"
+      "sha256": "966885cf79f2620a819e8be10fe5d82e0ee6e507eb948e402279b9c08b31a30d"
     },
     {
       "file": "11-property-verification.png",
       "height": 1240,
       "width": 2480,
-      "sha256": "e893ccd6b670ef0b4a5e8ef06f07feb7745ec83e143b855066b3530a3dc9f6da"
+      "sha256": "8e097c46fbacbb9dc38b96fa715f610e7794cb6320fbd906887052df7191cc08"
     },
     {
       "file": "12-reconnection.png",
       "height": 1240,
       "width": 2480,
-      "sha256": "1a57d118a282569fda16b1e49e3acbab4f4f3f8ab96993ce52b20e938f0c37e5"
+      "sha256": "eb06e9437250f4c1ff88ad438ac25dcae8bcc3953987e6de2e0350d224e48459"
     },
     {
       "file": "13-error-report.png",
       "height": 1300,
       "width": 2640,
-      "sha256": "fe841cb74e4a6bcda7aff508fefb42a4f33969d3a370c6148ac3f2715f7c0eb4"
+      "sha256": "674d0de958c0d3e22e121ba289d662c61582036c6af1eec9e9831ee4d56bc3f0"
     },
     {
       "file": "15-profiles.png",
       "height": 1500,
       "width": 2000,
-      "sha256": "1c0696d8fd24026371f8cf7ef26c438c6c75c4c6f0cfa05b8d0d4f27bbef8ede"
+      "sha256": "d2c1af7c2e24373d5093c08950026de8362de0809cc0ed0627cc56948c526163"
     },
     {
       "file": "16-history-search.png",
       "height": 1400,
       "width": 2480,
-      "sha256": "bfc55fa7dcfb5de5f4e8b3a2f55f91bfb0ed67aa9a7cfe57e568f7d0036ddf8e"
+      "sha256": "bf9a75c8b1850443f74d73b9a0f184a10787366a246b7cba828ded1791008bcb"
     },
     {
       "file": "17-transfer-diagnostics.png",
       "height": 1500,
       "width": 2900,
-      "sha256": "342f1e560f92c3ac4b2690f9c41974e3b3585ffa6aca44784413afa943191724"
+      "sha256": "74eeac0febc523f8df3ce18a01e43059b32951385001bd9a42c881da83cd603f"
     },
     {
       "file": "18-fast-move-verification.png",
       "height": 1400,
       "width": 2480,
-      "sha256": "82836524e3011462f08af68efa98b828859f485b642dad375e1228b1e206f2e7"
+      "sha256": "e2a383f94f6f0c91100e0aac5d7d69c5029770ba258d08dbf9216cd08eda8aaf"
     },
     {
       "file": "19-batch-completion.png",
       "height": 1400,
       "width": 2480,
-      "sha256": "95f5bed6ae407d93644a5b7d3b4e1ff2a378fea7f6f91630892291c9fc02888d"
+      "sha256": "258f777d20f8ea48a5072ccf7d241b4fe52baee8e60a127b4cd91e189ae30031"
     },
     {
       "file": "20-completion-options.png",
       "height": 1480,
       "width": 1600,
-      "sha256": "bf0e008dc9b2e37b9725b0cdb52ebd3f9a2dcd0f731506baadd46bc202d781bb"
+      "sha256": "9916da2f0a37074019067dfac5b3f434b1d5abc70c4cf55dca62485e8ae3bb46"
     },
     {
       "file": "21-speed-options.png",
       "height": 1480,
       "width": 1600,
-      "sha256": "bf85e62606d0a31cde6765aa0668be6a727bcc6bfd0e060c402ddec8e8e1dca0"
+      "sha256": "e899e2f553bc1a8cacf485b529ad7b1781adc7f690408ab63e751e1577505c59"
     },
     {
       "file": "22-preparation.png",
       "height": 1400,
       "width": 2480,
-      "sha256": "e6df2c7992714b2cd90b7d722282e8462463d73a59db9d4753610370d9350e1d"
+      "sha256": "5a8daafb31358ca53b1eb094aec6c11700aa2dcfbfc10823e501dc247274ca9f"
     },
     {
       "file": "23-exclusions.png",
       "height": 1480,
       "width": 1600,
-      "sha256": "0d576056ac99425c47f0ac52c4bc0d99ee84ae00f4e13746b889923f0e969088"
+      "sha256": "283ee3d57ac27ced06325aab2f77e49bc1c7e326924f0897f4321fa1836e906a"
     }
   ],
   "demo": true,
@@ -145,11 +145,11 @@
   "font": "Noto Sans",
   "icon_theme": "breeze",
   "locale": "ja_JP",
-  "qt_version": "6.11.1",
+  "qt_version": "6.12.0",
   "style": "breeze",
   "theme": "light",
   "window_color": "#eff0f1",
-  "version": "0.4.0",
-  "generated_at": "2026-11-12",
+  "version": "0.5.0",
+  "generated_at": "2026-12-23",
   "language": "ja-JP"
 }

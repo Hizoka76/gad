@@ -8,6 +8,7 @@ import json
 import os
 import tempfile
 from xml.dom import minidom
+from xml.parsers.expat import ExpatError
 
 ACTION = "servicemenu_gad-paste.desktop::GadPaste"
 CURRENT_ACTION = "servicemenu_gad-paste-current.desktop::GadPasteCurrent"
@@ -229,5 +230,5 @@ if __name__ == "__main__":
         elif args.disable_ctrl_v:configure_paste(False)
         elif args.status:print(json.dumps(receipt(),ensure_ascii=False,indent=2))
         else:configure()
-    except (OSError,ValueError) as error:
+    except (OSError,ValueError,KeyError,ExpatError) as error:
         parser.exit(1,str(error)+"\n")

@@ -1,7 +1,7 @@
 //! Publication sans écrasement sur les montages qui refusent RENAME_NOREPLACE.
 //! Le nouveau nom est créé exclusivement ; son identité est journalisée avant le retrait du temporaire.
 use super::*;
-use std::os::unix::fs::DirBuilderExt;
+use std::os::unix::fs::{DirBuilderExt, PermissionsExt};
 
 pub(super) fn publish(
     source: &Path,
@@ -37,7 +37,11 @@ pub(super) fn publish(
             .open(destination)?;
         // Comme la copie ordinaire, respecter les droits imposés par les services KIO sans chmod.
         if !fast_move::descriptor_is_kio_fuse(&directory) {
-            directory.set_permissions(metadata.permissions())?;
+            // Garder le setgid hérité d’un dossier partagé.
+            let inherited = directory.metadata()?.mode() & 0o2000;
+            directory.set_permissions(fs::Permissions::from_mode(
+                metadata.mode() & 0o7777 | inherited,
+            ))?;
         }
     } else {
         return Err(std::io::Error::new(

@@ -4,6 +4,7 @@
 use super::*;
 use std::collections::{BTreeMap, BTreeSet};
 use std::ffi::CString;
+use std::os::fd::AsRawFd;
 use std::os::unix::ffi::OsStrExt;
 
 unsafe extern "C" {
@@ -13,6 +14,61 @@ unsafe extern "C" {
         available: *mut u64,
         block: *mut u64,
     ) -> i32;
+}
+
+/// En dessous, l’écart entre taille et blocs vient surtout de l’arrondi ou de la compression.
+const SPARSE_THRESHOLD: u64 = 1024 * 1024;
+/// Octets réellement écrits par la copie d’un fichier creux : ses trous restent des trous.
+/// Suivre les zones de données, et non les blocs alloués, reste juste sur un volume compressé.
+fn written(source: &Path, size: u64, remote: bool) -> u64 {
+    unsafe extern "C" {
+        fn lseek(fd: i32, offset: i64, whence: i32) -> i64;
+    }
+    const SEEK_DATA: i32 = 3;
+    const SEEK_HOLE: i32 = 4;
+    // La copie avance par blocs de cette taille : une zone plus petite en écrit un entier.
+    let step = copy_buffer(size).len() as u64;
+    let sparse = !remote
+        && size >= SPARSE_THRESHOLD
+        && fs::symlink_metadata(source)
+            .is_ok_and(|meta| meta.is_file() && meta.blocks().saturating_mul(512) < meta.len());
+    if !sparse {
+        return size;
+    }
+    let Ok(file) = OpenOptions::new()
+        .read(true)
+        .custom_flags(0x20000 | 0x800)
+        .open(source)
+    else {
+        return size;
+    };
+    let (mut total, mut end) = (0u64, 0u64);
+    // Un fichier très morcelé garde l’estimation prudente plutôt qu’un parcours sans fin.
+    for _ in 0..100_000 {
+        // SAFETY : descripteur ouvert pendant tout l’appel, sans pointeur transmis.
+        let data = unsafe { lseek(file.as_raw_fd(), end as i64, SEEK_DATA) };
+        if data < 0 {
+            // ENXIO : plus aucune donnée après cette position.
+            return if std::io::Error::last_os_error().raw_os_error() == Some(6) {
+                total.min(size)
+            } else {
+                size
+            };
+        }
+        // SAFETY : même descripteur.
+        let hole = unsafe { lseek(file.as_raw_fd(), data, SEEK_HOLE) };
+        if hole <= data {
+            return size;
+        }
+        let start = (data as u64 / step * step).max(end);
+        let stop = (hole as u64).div_ceil(step) * step;
+        total = total.saturating_add(stop.saturating_sub(start));
+        end = stop.max(end);
+        if end >= size {
+            return total.min(size);
+        }
+    }
+    size
 }
 
 /// Demande indépendante de l’état partagé, pour effectuer les lectures hors du verrou moteur.
@@ -32,7 +88,7 @@ pub(super) struct Volume {
 }
 /// Utilise le parent de la cible : un lien final sera remplacé, pas suivi.
 pub(super) fn volume(path: &Path) -> Result<Volume, String> {
-    let mut parent = path.parent().ok_or("Destination sans parent")?;
+    let mut parent = path.parent().ok_or("Destination has no parent")?;
     loop {
         match fs::metadata(parent) {
             Ok(meta) if meta.is_dir() => {
@@ -55,11 +111,11 @@ pub(super) fn volume(path: &Path) -> Result<Volume, String> {
                     block,
                 });
             }
-            Ok(_) => return Err("Un parent de destination n’est pas un dossier".into()),
+            Ok(_) => return Err("A parent of the destination is not a folder".into()),
             Err(error) if error.kind() == std::io::ErrorKind::NotFound => {
                 parent = parent
                     .parent()
-                    .ok_or("Aucun parent de destination accessible")?;
+                    .ok_or("No accessible parent of the destination")?;
             }
             Err(error) => return Err(error.to_string()),
         }
@@ -101,7 +157,7 @@ fn assess(
                     .or_insert((v, demand.path.clone(), 0));
             }
             Err(error) => {
-                warnings.insert(format!("Espace non vérifiable pour {} : {error}. Transfert poursuivi sans estimation complète.",demand.path.display()));
+                warnings.insert(format!("Free space could not be checked for {}: {error}. The transfer continues without a complete estimate.",demand.path.display()));
             }
         }
     }
@@ -115,7 +171,7 @@ fn assess(
                 Ok(v) => v,
                 Err(error) => {
                     warnings.insert(format!(
-                        "Estimation de la file incomplète pour {} : {error}",
+                        "Incomplete queue estimate for {}: {error}",
                         demand.path.display()
                     ));
                     continue;
@@ -131,13 +187,13 @@ fn assess(
     }
     for (_, (v, path, required)) in volumes {
         if required > u128::from(v.available) {
-            return Err(format!("Espace insuffisant sur {} : {} octets nécessaires pour la file, {} octets disponibles. Les fichiers remplacés sont conservés pour la remise en état. Libérez de l’espace puis réactivez le lot.",path.display(),required,v.available));
+            return Err(format!("Not enough space on {}: the queue needs {} bytes, {} bytes are available. Replaced files are kept for restoration. Free some space, then retry the batch.",path.display(),required,v.available));
         }
     }
     let mut shown = warnings.iter().take(3).cloned().collect::<Vec<_>>();
     if warnings.len() > 3 {
         shown.push(format!(
-            "{} autres destinations non vérifiables",
+            "{} other destinations could not be checked",
             warnings.len() - 3
         ));
     }
@@ -146,6 +202,7 @@ fn assess(
 /// Capture minimale sans E/S : seules les données utiles quittent le verrou moteur.
 struct PendingDemand {
     demand: Demand,
+    source: PathBuf,
     staging: Option<(PathBuf, undo::Stamp)>,
 }
 impl PendingDemand {
@@ -159,6 +216,7 @@ impl PendingDemand {
                 resident_device: None,
                 remote,
             },
+            source: entry.source.clone(),
             staging: entry
                 .undo
                 .as_ref()
@@ -167,6 +225,7 @@ impl PendingDemand {
     }
     /// Les blocs sont lus après déverrouillage et seulement si le temporaire possède encore la bonne identité.
     fn resolve(mut self) -> Demand {
+        self.demand.size = written(&self.source, self.demand.size, self.demand.remote);
         if let Some((path, stamp)) = &self.staging {
             if let Some((resident, device)) = owned_blocks(path, stamp) {
                 self.demand.resident = resident;
@@ -190,7 +249,7 @@ fn demand(id: u64, remote: bool, entry: &Entry) -> Demand {
     Demand {
         job: id,
         path: entry.destination.clone(),
-        size: entry.size,
+        size: written(&entry.source, entry.size, remote),
         resident: allocation.map_or(0, |value| value.0),
         resident_device: allocation.map(|value| value.1),
         remote,
@@ -198,27 +257,53 @@ fn demand(id: u64, remote: bool, entry: &Entry) -> Demand {
 }
 
 impl Engine {
+    /// Compte ce lot, ceux qui passent avant lui et celui qui écrit déjà ; les suivants attendent leur tour.
     /// Capture la file sous verrou, puis consulte les volumes et temporaires sans verrou.
     pub(super) fn check_queue_space(&self, id: u64) -> Result<(), String> {
         let pending = {
-            let state = self.shared.state.lock().unwrap();
-            state
+            let mut state = self.shared.state.lock().unwrap();
+            let view = row_queue::layout(&mut state);
+            let jobs = state
                 .jobs
                 .iter()
-                .filter(|j| !terminal(&j.state) && !j.cancel && !j.undo_requested && !j.fast_move)
-                .flat_map(|j| {
-                    j.entries
-                        .iter()
-                        .filter(|e| {
-                            e.kind == "file"
-                                && !terminal(&e.state)
-                                && e.state != TransferState::Skipped
-                                && !e.cancel
-                                && !e.hidden
-                        })
-                        .map(|e| PendingDemand::capture(j.id, j.destination_url.is_some(), e))
-                })
-                .collect::<Vec<_>>()
+                .map(|job| (job.id, &**job))
+                .collect::<std::collections::HashMap<_, _>>();
+            let mut ahead = true;
+            let mut pending = Vec::new();
+            for key in &view.ordered {
+                let Some(job) = jobs.get(&key.job) else {
+                    continue;
+                };
+                let Some(entry) = key.index.map(|index| &job.entries[index]) else {
+                    continue;
+                };
+                // Une ligne en pause ou en conflit n’écrira qu’après un nouveau contrôle de son lot.
+                let writing = match entry.state {
+                    TransferState::Waiting => state.row_ready(job, entry),
+                    TransferState::Running | TransferState::Verifying => true,
+                    _ => false,
+                };
+                if entry.kind != "file" || !writing || entry.cancel || entry.hidden {
+                    continue;
+                }
+                let own = job.id == id;
+                ahead &= !own;
+                // Un lot placé plus loin dans la file ne retient pas celui-ci : il sera contrôlé à son tour.
+                if (own || ahead || state.active.contains_key(&job.id))
+                    && !job.start_required
+                    && !terminal(&job.state)
+                    && !job.cancel
+                    && !job.undo_requested
+                    && !job.fast_move
+                {
+                    pending.push(PendingDemand::capture(
+                        job.id,
+                        job.destination_url.is_some(),
+                        entry,
+                    ));
+                }
+            }
+            pending
         };
         let demands = pending
             .into_iter()
@@ -240,7 +325,11 @@ impl Engine {
         }
         let mut pending = {
             let state = self.shared.state.lock().unwrap();
-            let job = state.jobs.iter().find(|j| j.id == id).ok_or("Lot absent")?;
+            let job = state
+                .jobs
+                .iter()
+                .find(|j| j.id == id)
+                .ok_or("Batch not found")?;
             if !job.verify_space {
                 return Ok(());
             }
@@ -291,8 +380,12 @@ impl Engine {
                     .as_str()
                     .ok_or("Invalid simulation destination")?,
             );
-            let size = row["size"].as_u64().unwrap_or(0);
             let capacity = probe(path);
+            let size = written(
+                Path::new(row["source"].as_str().unwrap_or("")),
+                row["size"].as_u64().unwrap_or(0),
+                capacity.is_err(),
+            );
             let (key, available, block, warning) = match &capacity {
                 Ok(v) => (
                     v.device.to_string(),
@@ -313,8 +406,8 @@ impl Engine {
             let required = if row["fast_move"] == true {
                 0
             } else {
-                u128::from(size).max(1).div_ceil(u128::from(block.max(1)))
-                    * u128::from(block.max(1))
+                // Un fichier vide n’occupe aucun bloc de données, comme au contrôle avant copie.
+                u128::from(size).div_ceil(u128::from(block.max(1))) * u128::from(block.max(1))
             };
             let total=totals.entry(key).or_insert_with(||json!({"path":path.parent(),"available":available,"required":0,"queued":0,"retained":0,"warning":warning}));
             total["required"] = json!(total["required"]
@@ -461,7 +554,7 @@ mod tests {
         assert!(
             assess(&[item(1, "/disk/a", 60), item(2, "/disk/b", 50)], 1, probe)
                 .unwrap_err()
-                .contains("110 octets")
+                .contains("110 bytes")
         );
         assert!(assess(&[item(1, "/disk/a", 60), item(2, "/disk/b", 40)], 1, probe).is_ok());
     }
@@ -504,7 +597,7 @@ mod tests {
             probe(p)
         })
         .unwrap_err()
-        .contains("Espace insuffisant"));
+        .contains("Not enough space"));
     }
     #[test]
     fn unknown_and_remote_capacity_warn_without_blocking() {

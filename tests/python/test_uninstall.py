@@ -53,6 +53,25 @@ class UninstallTests(unittest.TestCase):
         self.assertFalse((self.data / 'gad/integration/krusader_shortcut.py').exists())
         self.assertEqual(history.read_text(), 'history')
 
+    def test_removes_installed_documentation_and_manuals_but_keeps_personal_files(self):
+        from install_docs import install as install_documentation
+        from install_manpages import install as install_manuals
+        docs, manuals = self.data / 'gad/docs', self.data / 'man'
+        install_documentation(docs)
+        install_manuals(manuals)
+        self.assertTrue((manuals / 'fr/man1/gad.1').is_file())
+        other = manuals / 'man1/other.1'
+        other.write_text('other')
+        uninstall.uninstall()
+        self.assertFalse(docs.exists())
+        self.assertEqual([path for path in manuals.rglob('*') if path.is_file()], [other])
+        # Un document ajouté par la personne reste, avec son dossier.
+        install_documentation(docs)
+        personal = docs / 'notes.md'
+        personal.write_text('personal')
+        uninstall.uninstall()
+        self.assertEqual([path for path in docs.rglob('*') if path.is_file()], [personal])
+
     def test_refuses_binary_removal_when_shortcut_restoration_fails(self):
         with patch.object(uninstall, 'configure_krusader', side_effect=ValueError('invalid receipt')):
             with self.assertRaises(ValueError):

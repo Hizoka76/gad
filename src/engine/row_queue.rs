@@ -186,7 +186,7 @@ pub(super) fn ordered_jobs(state: &mut State) -> Vec<u64> {
             let runnable = job.state == TransferState::Scanning
                 || key.index.is_some_and(|i| {
                     job.entries[i].state == TransferState::Waiting
-                        && (!job.entries[i].paused || job.entries[i].cancel)
+                        && (state.row_ready(job, &job.entries[i]) || job.entries[i].cancel)
                 });
             runnable.then(|| view.root_of[key])
         })
@@ -201,7 +201,7 @@ pub(super) fn ordered_jobs(state: &mut State) -> Vec<u64> {
         if !job
             .entries
             .iter()
-            .any(|e| e.state == TransferState::Waiting && e.paused && !e.cancel)
+            .any(|e| e.state == TransferState::Waiting && !state.row_ready(job, e) && !e.cancel)
             && seen.insert(job.id)
         {
             result.push(job.id);
@@ -209,35 +209,59 @@ pub(super) fn ordered_jobs(state: &mut State) -> Vec<u64> {
     }
     result
 }
-/// Un travailleur traite une branche, puis rend la main pour permettre l’alternance entre demandes.
-pub(super) fn branch(state: &mut State, id: u64) -> (Vec<usize>, u64) {
+/// Durée au-delà de laquelle un travailleur ne commence pas une nouvelle branche de sa réservation.
+pub(super) const BRANCH_SLICE: std::time::Duration = std::time::Duration::from_millis(250);
+/// Une pause ou une restauration demandée passe avant la branche suivante.
+pub(super) fn must_yield(state: &State, id: u64) -> bool {
+    state.jobs.iter().any(|job| job.undo_requested)
+        || state
+            .job_position(id)
+            .is_none_or(|index| !state.job_ready(&state.jobs[index]))
+}
+/// Un travailleur traite des branches voisines, puis rend la main pour permettre l’alternance entre
+/// demandes. Les regrouper évite de recalculer toute la file pour chaque fichier sélectionné.
+/// Retourne les lignes, le début de chaque branche et la révision de l’ordre utilisé.
+pub(super) fn branch(state: &mut State, id: u64) -> (Vec<usize>, HashSet<usize>, u64) {
     let view = layout(state);
+    let mut indices = Vec::new();
+    let mut starts = HashSet::new();
     let Some(job) = state.jobs.iter().find(|j| j.id == id) else {
-        return (Vec::new(), state.row_revision);
+        return (indices, starts, state.row_revision);
     };
     let blocked = blocked_roots(state, &view);
-    let root = view
+    // Le préordre garde les lignes d’une même branche contiguës.
+    for rows in view
         .ordered
-        .iter()
-        .find(|key| {
-            key.job == id
-                && !blocked.contains(&view.root_of[key])
-                && key.index.is_some_and(|i| {
-                    job.entries[i].state == TransferState::Waiting
-                        && (!job.entries[i].paused || job.entries[i].cancel)
-                })
-        })
-        .map(|key| view.root_of[key]);
-    let indices = if let Some(root) = root {
-        view.ordered
-            .iter()
-            .filter(|key| view.root_of.get(key) == Some(&root))
-            .filter_map(|k| k.index)
-            .collect()
-    } else {
-        Vec::new()
-    };
-    (indices, state.row_revision)
+        .chunk_by(|a, b| view.root_of[a] == view.root_of[b])
+    {
+        let root = view.root_of[&rows[0]];
+        if root.job != id {
+            // Une demande intercalée garde sa place dès que la première branche est choisie.
+            if !indices.is_empty()
+                && state
+                    .job_position(root.job)
+                    .is_some_and(|index| !terminal(&state.jobs[index].state))
+            {
+                break;
+            }
+            continue;
+        }
+        if blocked.contains(&root) {
+            if indices.is_empty() {
+                continue;
+            }
+            break;
+        }
+        let runnable = rows.iter().filter_map(|key| key.index).any(|i| {
+            job.entries[i].state == TransferState::Waiting
+                && (state.row_ready(job, &job.entries[i]) || job.entries[i].cancel)
+        });
+        if runnable {
+            starts.extend(rows[0].index);
+            indices.extend(rows.iter().filter_map(|key| key.index));
+        }
+    }
+    (indices, starts, state.row_revision)
 }
 /// Conserve les dépendances des remplacements : les demandes partageant une destination restent contiguës entre elles.
 fn validate_dependencies(state: &State, view: &Layout, order: &[Key]) -> Result<(), String> {
@@ -410,7 +434,11 @@ fn blocked_roots(state: &State, view: &Layout) -> HashSet<Key> {
             j.entries
                 .iter()
                 .enumerate()
-                .filter(|(_, e)| e.state == TransferState::Waiting)
+                .filter(|(_, e)| {
+                    // Une décision attendue retient les remplacements suivants du même nom.
+                    e.state == TransferState::Waiting
+                        || (e.state == TransferState::Conflict && !e.cancel && !e.hidden)
+                })
                 .map(|(i, _)| {
                     view.root_of[&Key {
                         job: j.id,
@@ -424,6 +452,109 @@ fn blocked_roots(state: &State, view: &Layout) -> HashSet<Key> {
         .filter(|(_, previous)| previous.iter().any(|root| pending.contains(root)))
         .map(|(root, _)| *root)
         .collect()
+}
+/// Lignes qui attendent une décision, avec le rang de leur demande dans la file.
+pub(super) struct Undecided<'a> {
+    ranks: HashMap<u64, usize>,
+    rows: Vec<(u64, &'a Entry)>,
+}
+impl<'a> Undecided<'a> {
+    pub(super) fn new(state: &'a State) -> Self {
+        let rows = state
+            .jobs
+            .iter()
+            .filter(|job| !terminal(&job.state) && !job.cancel && !job.undo_requested)
+            .flat_map(|job| job.entries.iter().map(|entry| (job.id, entry)))
+            .filter(|(_, entry)| {
+                entry.state == TransferState::Conflict && !entry.cancel && !entry.hidden
+            })
+            .collect::<Vec<_>>();
+        let ranks = if rows.is_empty() {
+            HashMap::new()
+        } else {
+            let ids = queue::ids(state).into_iter().enumerate();
+            ids.map(|(rank, id)| (id, rank)).collect()
+        };
+        Self { ranks, rows }
+    }
+    /// Demande antérieure dont une ligne en attente partage un chemin avec celle-ci : déplacer sa
+    /// source ou écrire sa destination avant la réponse inverserait l’ordre demandé.
+    pub(super) fn holder(&self, job: &Job) -> Option<u64> {
+        let earlier = self
+            .rows
+            .iter()
+            .filter(|(id, _)| self.ranks.get(id) < self.ranks.get(&job.id))
+            .collect::<Vec<_>>();
+        if earlier.is_empty() {
+            return None;
+        }
+        let moved = if job.mode == "move" {
+            job.sources.iter().map(PathBuf::as_path).collect()
+        } else {
+            HashSet::new()
+        };
+        let targets = job
+            .entries
+            .iter()
+            .filter(|entry| entry.kind != "directory" && entry.state == TransferState::Waiting)
+            .map(|entry| entry.destination.as_path())
+            .collect::<HashSet<_>>();
+        earlier
+            .into_iter()
+            .find(|(_, entry)| {
+                targets.contains(entry.destination.as_path())
+                    || targets.contains(entry.source.as_path())
+                    || [&entry.source, &entry.destination]
+                        .into_iter()
+                        .flat_map(|path| path.ancestors())
+                        .any(|path| moved.contains(path))
+            })
+            .map(|(id, _)| *id)
+    }
+}
+/// Ce qui reste d’un lot dont la branche vient de finir : `Waiting` si des lignes peuvent encore
+/// avancer, `Conflict` si toutes attendent une décision, `None` si tout est terminé.
+pub(super) fn remaining(state: &mut State, id: u64) -> Option<TransferState> {
+    let live = |entry: &Entry, wanted: TransferState| {
+        entry.state == wanted && !entry.hidden && !entry.cancel
+    };
+    let job = state.jobs.iter().find(|job| job.id == id)?;
+    if job.cancel {
+        return None;
+    }
+    let waiting = |entry: &Entry| live(entry, TransferState::Waiting);
+    if !job
+        .entries
+        .iter()
+        .any(|entry| live(entry, TransferState::Conflict))
+    {
+        return job
+            .entries
+            .iter()
+            .any(waiting)
+            .then_some(TransferState::Waiting);
+    }
+    if !job.entries.iter().any(waiting) {
+        return Some(TransferState::Conflict);
+    }
+    // Un homonyme retenu par un conflit ne peut pas avancer avant lui : ne pas relancer le lot en boucle.
+    let view = layout(state);
+    let blocked = blocked_roots(state, &view);
+    let job = state.jobs.iter().find(|job| job.id == id)?;
+    let runnable = job.entries.iter().enumerate().any(|(index, entry)| {
+        waiting(entry)
+            && !blocked.contains(
+                &view.root_of[&Key {
+                    job: id,
+                    index: Some(index),
+                }],
+            )
+    });
+    Some(if runnable {
+        TransferState::Waiting
+    } else {
+        TransferState::Conflict
+    })
 }
 /// Une demande partiellement publiée garde sa place devant ses dépendantes, même lorsqu’un de ses fichiers est en pause.
 pub(super) fn blocked_by_partial_request(state: &State, id: u64) -> bool {
@@ -451,10 +582,11 @@ pub(super) fn blocked_by_partial_request(state: &State, id: u64) -> bool {
             && view
                 .dependencies
                 .contains(&(id.min(other.id), id.max(other.id)))
-            && other
-                .entries
-                .iter()
-                .any(|e| e.state == TransferState::Waiting && !e.cancel && !e.hidden)
+            && other.entries.iter().any(|e| {
+                matches!(e.state, TransferState::Waiting | TransferState::Conflict)
+                    && !e.cancel
+                    && !e.hidden
+            })
             && effects(other)
     })
 }
@@ -500,9 +632,7 @@ impl Engine {
                         .is_some_and(|j| {
                             matches!(
                                 j.entries[i].state,
-                                TransferState::Running
-                                    | TransferState::Verifying
-                                    | TransferState::Conflict
+                                TransferState::Running | TransferState::Verifying
                             )
                         })
                 }) {
@@ -537,11 +667,11 @@ impl Engine {
                 let parent = *view
                     .parents
                     .get(&target)
-                    .ok_or("La ligne cible n’existe plus")?;
+                    .ok_or("The target row no longer exists")?;
                 if chosen.contains(&target) || selected.iter().any(|k| view.parents[k] != parent) {
                     return Err("Keep files in their folder. Move an entire branch to change its position among other folders.".into());
                 }
-                let siblings = children.get_mut(&parent).ok_or("Parent absent")?;
+                let siblings = children.get_mut(&parent).ok_or("Missing parent")?;
                 let moving = selected.iter().copied().collect::<HashSet<_>>();
                 siblings.retain(|k| !moving.contains(k));
                 let position = siblings

@@ -4,6 +4,7 @@
 #include <memory>
 #include <functional>
 #include <algorithm>
+#include "engine_messages.h"
 
 #define GAD_TR(source) QCoreApplication::translate("Gad", source)
 
@@ -45,8 +46,41 @@ inline void retranslate() {
 
 /// Traduit uniquement un diagnostic complet connu. Aucun remplacement dans un nom de fichier.
 /// Les détails externes/non catalogués restent lisibles dans leur langue d’origine.
-inline QString message(const QString &source) {
-    return QCoreApplication::translate("Engine", source.toUtf8().constData());
+/// Un message composé est reconnu par son modèle ; ses valeurs sont traduites si elles sont elles-mêmes des messages.
+inline QString message(const QString &source,int depth=0) {
+    if(source.isEmpty())return source;
+    const auto exact=QCoreApplication::translate("Engine",source.toUtf8().constData());
+    if(exact!=source || depth>3)return exact;
+    struct Template {QString source,prefix;QRegularExpression pattern;};
+    static const QList<Template> templates=[]{
+        QList<Template> result;
+        for(const auto &entry:engineTemplates()) {
+            // Les valeurs apparaissent toujours dans l’ordre %1, %2… du modèle anglais.
+            auto pattern=QRegularExpression::escape(entry);
+            for(int i=1;i<=9;++i)pattern.replace("\\%"+QString::number(i),"(.*?)");
+            result.append({entry,entry.section('%',0,0),QRegularExpression("\\A"+pattern+"\\z",QRegularExpression::DotMatchesEverythingOption)});
+        }
+        return result;
+    }();
+    for(const auto &entry:templates) {
+        if(!source.startsWith(entry.prefix))continue;
+        const auto match=entry.pattern.match(source);if(!match.hasMatch())continue;
+        const auto translated=QCoreApplication::translate("Engine",entry.source.toUtf8().constData());
+        QString result;
+        // Un seul passage : un chemin contenant « %2 » n’est jamais interprété.
+        for(int i=0;i<translated.size();++i) {
+            const int digit=translated[i]=='%' && i+1<translated.size()?translated[i+1].digitValue():-1;
+            if(digit>=1 && digit<=match.lastCapturedIndex()){result+=message(match.captured(digit),depth+1);++i;}
+            else result+=translated[i];
+        }
+        return result;
+    }
+    // Le contrôle d’espace réunit plusieurs avertissements indépendants.
+    if(source.contains(" · ")) {
+        QStringList parts;for(const auto &part:source.split(" · "))parts.append(message(part,depth+1));
+        return parts.join(" · ");
+    }
+    return source;
 }
 
 /// Chaque catalogue valide fournit sa locale, son nom natif et son image associée.
@@ -89,7 +123,7 @@ inline QString resolve(const QString &choice, const QLocale &system = QLocale::s
     for(const auto &entry:available)if(entry.locale.compare(normalized,Qt::CaseInsensitive)==0)return entry.locale;
     for(const auto &entry:available)if(entry.locale==requested.name())return entry.locale;
     for(const auto &entry:available)if(QLocale(entry.locale).language()==requested.language())return entry.locale;
-    for(const auto &entry:available)if(entry.locale=="fr_FR")return entry.locale;
+    // Une langue sans catalogue reçoit l’anglais, langue source de tous les textes.
     return "en_US";
 }
 /// Change les traducteurs puis actualise les propriétés déjà affichées, sans recréer de widget.

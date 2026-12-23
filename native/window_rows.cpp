@@ -26,8 +26,8 @@ QJsonArray Window::refreshSummary(const QSet<qint64> &changed) {
             for(const auto &entry:job["entries"].toArray()) {
                 const auto e=entry.toObject();const auto status=e["state"].toString();
                 if(e["kind"]!="directory" && !e["hidden"].toBool()) {
-                    if(status==Protocol::State::Waiting || status==Protocol::State::DeviceWaiting)++totals.waiting;
-                    else if(status==Protocol::State::Running || status==Protocol::State::Verifying || status==Protocol::State::Conflict || status==Protocol::State::Undoing)++totals.running;
+                    if(status==Protocol::State::Waiting || status==Protocol::State::DeviceWaiting || status==Protocol::State::Conflict)++totals.waiting;
+                    else if(status==Protocol::State::Running || status==Protocol::State::Verifying || status==Protocol::State::Undoing)++totals.running;
                     else if(status==Protocol::State::Done)++totals.done;else if(status==Protocol::State::Error)++totals.errors;
                     totals.bytes+=e["size"].toDouble();totals.copied+=e["copied"].toDouble();
                 }
@@ -55,7 +55,7 @@ QJsonArray Window::refreshSummary(const QSet<qint64> &changed) {
     if(deviceWaitingJobs)tooltip+=QString(GAD_TR("\n%1 request(s) waiting for reconnection")).arg(deviceWaitingJobs);
     if(decision)tooltip+=GAD_TR("\nA conflict needs your decision");
     if(tray->toolTip()!=tooltip)tray->setToolTip(tooltip);
-    trayPause->setText(paused?GAD_TR("Resume queue"):GAD_TR("Pause all"));progress->setValue(sessionBytes>0?qBound(0,int(1000*sessionCopied/sessionBytes),1000):0);
+    progress->setValue(sessionBytes>0?qBound(0,int(1000*sessionCopied/sessionBytes),1000):0);
     summary->setText(QString(GAD_TR("%1 operation(s) · %2 queued · %3 active · %4 OK · %5 error(s)  —  %6 / %7%8")).arg(jobs.size()).arg(waiting).arg(running).arg(done).arg(errors).arg(bytes(copiedBytes)).arg(bytes(totalBytes)).arg(paused?GAD_TR(" · Paused"):""));
     return conflicts;
 }
@@ -64,7 +64,7 @@ QJsonArray Window::refreshSummary(const QSet<qint64> &changed) {
 /// La conservation des items préserve le survol, les infobulles, les indices et la sélection.
 void Window::refresh(){
     if (closing) return;
-    const auto delta=engine({{"command",Protocol::Command::Poll},{"since",queueSnapshot.revision()},{"entry_deltas",true}});
+    const auto delta=engine({{"command",Protocol::Command::Poll},{"since",queueSnapshot.revision()},{"entry_deltas",true},{"entry_updates",true}});
     if(delta.contains("error")){summary->setText(I18n::message(delta["error"].toString()));return;}
     const auto changed=queueSnapshot.apply(delta);state=queueSnapshot.state();
     // Un seul contrôle pilote la file, qu’elle soit préparée, active ou en pause.
@@ -76,6 +76,7 @@ void Window::refresh(){
     pause->setText(active?(paused?GAD_TR("Resume queue"):GAD_TR("Pause all")):GAD_TR("Start"));
     pause->setIcon(QIcon::fromTheme(active && !paused?"media-playback-pause":"media-playback-start"));
     pause->setEnabled(!completionExecuting && (active || (ready && !preparing)));
+    trayPause->setText(pause->text());trayPause->setEnabled(pause->isEnabled());
     // Les actions suivent les opérations réelles, même après un nettoyage ou un
     // instantané inchangé. Un filtre visuel ne doit pas bloquer la file masquée.
     bool cancellable=!sourceQueue.isEmpty(),restorable=!sourceQueue.isEmpty(),clearable=false,restoring=false;
@@ -153,8 +154,26 @@ void Window::refresh(){
             else for(int i=0;i<entries.size();++i)queueOrder.append(QJsonObject{{"job",id},{"index",i}});
         }
     }
-    QHash<QString,qint64> positions;qint64 position=0;
-    for(const auto &value:queueOrder){const auto key=value.toObject();positions.insert(positionKey(key["job"].toInteger(),key["index"].isNull()?-1:key["index"].toInt()),++position);}
+    // Pendant une copie, seules quelques lignes changent : ni leur rang ni leur dossier ne bougent.
+    // Rendre de nouveau tout le lot à chaque rafraîchissement figeait la fenêtre au-delà de quelques milliers de lignes.
+    const auto partialRows=[&](const QJsonObject &job)->const QSet<int> *{
+        if(force || orderChanged || view->presentation().filtered())return nullptr;
+        const auto id=job["id"].toInteger();const auto *patched=queueSnapshot.patchedRows(id);const auto *parent=jobRows.value(id);
+        const auto entries=job["entries"].toArray();
+        if(!patched || !parent || entryRows.value(id).size()!=entries.size())return nullptr;
+        // Retirer une ligne de la vue change aussi la visibilité de ses dossiers.
+        for(const int row:*patched)if(entries[row].toObject()["hidden"].toBool())return nullptr;
+        // Les autres états du lot se reflètent sur chacune de ses lignes.
+        const auto plain=[](const QString &value){return value==Protocol::State::Waiting || value==Protocol::State::Running;};
+        return plain(job["state"].toString()) && plain(parent->data(0,Qt::UserRole+2).toString())?patched:nullptr;
+    };
+    bool structural=force || orderChanged || !view->presentation().sorts.isEmpty();
+    QHash<QString,qint64> positions;
+    const auto numberRows=[&]{
+        if(!positions.isEmpty())return;
+        qint64 position=0;
+        for(const auto &value:queueOrder){const auto key=value.toObject();positions.insert(positionKey(key["job"].toInteger(),key["index"].isNull()?-1:key["index"].toInt()),++position);}
+    };
 
     QSet<qint64> liveJobs;
     for (const auto &value : jobs) liveJobs.insert(value.toObject()["id"].toInteger());
@@ -196,6 +215,8 @@ void Window::refresh(){
         const auto job = value.toObject(); const auto id = job["id"].toInteger(); const auto status = job["state"].toString();
         if(force || changed.contains(id) || !jobRows.contains(id)) {
             const auto entries = job["entries"].toArray();
+            const auto *partial=partialRows(job);
+            if(!partial){structural=true;numberRows();}
             const auto limit=job["rate_limit"].toInteger();
             const QString rateDetail=limit>0?QString(GAD_TR("Limit: %1")).arg(TransferMetrics::speed(limit)):QString();
             const bool jobChanged=std::any_of(entries.cbegin(),entries.cend(),[](const QJsonValue &entry){return hasTransferChanges(entry.toObject());});
@@ -228,8 +249,11 @@ void Window::refresh(){
                 row->setData(0,RowTree::EntryIndexRole,rows.size());
                 rows.append(row);
             }
-            QVector<QString> sourcePaths,destinationPaths;
+            QSet<int> touched;
+            if(partial)for(const int row:*partial)for(auto *item=rows[row];item;item=item->parent()){const int index=RowTree::index(item);if(touched.contains(index))break;touched.insert(index);}
             QVector<bool> shown(entries.size(),false),completed(entries.size(),false);
+            if(!partial) {
+            QVector<QString> sourcePaths,destinationPaths;
             QHash<QString,QVector<int>> directories;
             const auto directoryKey=[](const QString &source,const QString &target){return source+QChar(0)+target;};
             // Les reprises peuvent ajouter des entrées en fin de liste : indexer tous les dossiers avant de rattacher leurs fichiers.
@@ -271,6 +295,7 @@ void Window::refresh(){
             // Qt ne mémorise le développement qu’après insertion dans son modèle.
             if(entries.isEmpty())RowTree::attach(parent,nullptr,tree);
             else if(parent->treeWidget())tree->takeTopLevelItem(tree->indexOfTopLevelItem(parent));
+            }
             const bool dark=palette().color(QPalette::Base).lightness()<128;
             // Palette fixe de 24 teintes. Le pas de 7 espace les couleurs des lots
             // successifs et parcourt toute la palette avant de réutiliser une couleur.
@@ -287,9 +312,9 @@ void Window::refresh(){
             const auto sources = job["sources"].toArray();
             QStringList names; for (const auto &s : sources) names << QFileInfo(s.toString()).fileName();
             parent->setData(0,HistorySearch::CreatedRole,job["created_at"].toInteger());
-            orderText(parent,id,-1);
+            if(!partial)orderText(parent,id,-1);
             text(parent, 0, names.join(", "));
-            text(parent, 1, destinationLabel(job,job["destination"].toString())); text(parent, 2, job["start_required"].toBool() && status==Protocol::State::Waiting?GAD_TR("Ready to start"):label(status, paused || job["paused"].toBool(),!jobChanged));
+            text(parent, 1, destinationLabel(job,job["destination"].toString())); text(parent, 2, job["start_required"].toBool() && status==Protocol::State::Waiting?GAD_TR("Ready to start"):label(status,Protocol::jobPaused(paused,job),!jobChanged));
             parent->setData(0,Qt::UserRole+3,status);
             parent->setData(0,RowTree::ErrorRetryRole,finished(status) && status!=Protocol::State::Undone && job["journaled"].toBool() && !job["undo_requested"].toBool() && (status!=Protocol::State::UndoError || job["retry_entries"].isArray()));
             QStringList searchPaths;for(const auto &source:job["sources"].toArray())searchPaths.append(source.toString());for(const auto &source:job["source_urls"].toArray())searchPaths.append(source.toString());searchPaths.append(job["destination"].toString());searchPaths.append(job["destination_url"].toString());
@@ -342,6 +367,11 @@ void Window::refresh(){
                 if (kind != "directory") {
                     jobSize += size; jobCopied += copied;
                 }
+                if(partial && !touched.contains(index)) {
+                    const auto report=e["properties"].toObject();
+                    if(!report.isEmpty()){++propertyChecked;if(report["status"]!="ok")++propertyWarnings;}
+                    ++index;continue;
+                }
                 const bool match = !e["hidden"].toBool();
                 auto *item=rows[index];
                 if(item->data(0,RowTree::KindRole).toString()!=kind) {
@@ -349,7 +379,7 @@ void Window::refresh(){
                 }
                 operationIcon(item,job["mode"].toString());
                 const auto sourceText=sourceLabel(job,e["source"].toString());
-                const auto name=QFileInfo(sourcePaths[index]).fileName();
+                const auto name=QFileInfo(QDir::cleanPath(e["source"].toString())).fileName();
                 auto nameFont=item->font(0);if(nameFont.bold()!=(kind=="directory")){nameFont.setBold(kind=="directory");item->setFont(0,nameFont);}
                 text(item,0,name,Qt::convertFromPlainText((QStringList{sourceText}+sourceOptions).join("\n")));
                 item->setData(0,RowTree::AccentRole,accent);
@@ -360,10 +390,10 @@ void Window::refresh(){
                 for(int c=0;c<TableView::ColumnCount;++c)if(item->background(c)!=QBrush(tint))item->setBackground(c,tint);
                 text(item,1,destinationLabel(job,e["destination"].toString()));
                 const auto displayedState=status==Protocol::State::DeviceWaiting && !finished(s) && s!=Protocol::State::Skipped?Protocol::State::DeviceWaiting:s;
-                text(item,2,job["start_required"].toBool() && displayedState==Protocol::State::Waiting?GAD_TR("Ready to start"):label(displayedState,paused || job["paused"].toBool() || e["paused"].toBool(),!branchChanges[index]));
+                text(item,2,job["start_required"].toBool() && displayedState==Protocol::State::Waiting?GAD_TR("Ready to start"):label(displayedState,!finished(s) && Protocol::rowPaused(paused,job,e),!branchChanges[index]));
                 completed[index]=kind=="directory" && s==Protocol::State::Done && item->data(0,Qt::UserRole+2).toString()!=Protocol::State::Done;
                 item->setData(0,Qt::UserRole+2,s);
-                if(e["resume_checking"].toBool() && !(paused || job["paused"].toBool() || e["paused"].toBool()))text(item,2,GAD_TR("Checking resume data…"));
+                if(e["resume_checking"].toBool() && !Protocol::rowPaused(paused,job,e))text(item,2,GAD_TR("Checking resume data…"));
                 item->setData(0,Qt::UserRole+3,s);
                 const bool retryFailure=status==Protocol::State::UndoError && job["retry_entries"].toArray().contains(index) && !I18n::message(e["error"].toString()).isEmpty();
                 item->setData(0,RowTree::ErrorRetryEntryRole,!e["cancel"].toBool() && !e["hidden"].toBool() && ((s==Protocol::State::Error && !(kind=="directory" && I18n::message(e["error"].toString()).isEmpty())) || retryFailure));
@@ -435,7 +465,7 @@ void Window::refresh(){
                 const double fraction=size>0?(s==Protocol::State::Verifying?e["verified"].toDouble()/(size*2):copied/size):(s==Protocol::State::Done?1:0);
                 item->setData(3,TableView::ProgressRole,kind=="directory"?QVariant():QVariant(fraction));
                 item->setData(0,HistorySearch::CreatedRole,job["created_at"].toInteger());
-                orderText(item,id,index);
+                if(!partial)orderText(item,id,index);
                 searchData(item,job,sourceLabel(job,e["source"].toString())+"\n"+destinationLabel(job,e["destination"].toString())+"\n"+e["source"].toString()+"\n"+e["destination"].toString());
                 shown[index]=match && view->matches(item);
                 ++index;
@@ -443,6 +473,8 @@ void Window::refresh(){
             // Les fichiers n’ont rien à développer. Ouvrir les nouveaux dossiers une fois
             // leurs cellules remplies évite des milliers de calculs de disposition visibles.
             for(int i=firstNew;i<rows.size();++i)if(entries[i].toObject()["kind"]=="directory")rows[i]->setExpanded(true);
+            if(partial){for(const int row:std::as_const(touched))if(completed[row])RowTree::collapseCompleted(rows[row]);}
+            else {
             // Remonter la visibilité jusqu’au lot, même si une reprise a ajouté un enfant après d’autres racines.
             for(int i=0;i<rows.size();++i)if(shown[i]) {
                 for(auto *folder=rows[i]->parent();folder;folder=folder->parent())shown[folder->data(0,RowTree::EntryIndexRole).toInt()]=true;
@@ -451,6 +483,7 @@ void Window::refresh(){
                 if(rows[i]->isHidden()==shown[i])rows[i]->setHidden(!shown[i]);
                 if(!shown[i] && rows[i]->isSelected())rows[i]->setSelected(false);
                 if(completed[i])RowTree::collapseCompleted(rows[i]);
+            }
             }
 
             // Un filtre ouvre ses branches pertinentes sans rouvrir les dossiers à chaque progression.
@@ -476,20 +509,23 @@ void Window::refresh(){
             if(hidden && parent->isSelected())parent->setSelected(false);
         } else if(orderChanged) {
             // Seul le rang change : conserver le rendu, les infobulles et les mesures du lot.
+            numberRows();
             orderText(jobRows.value(id),id,-1);
             const auto &rows=entryRows[id];
             for(int i=0;i<rows.size();++i)orderText(rows[i],id,i);
         }
     }
     // Garder le rang métier pour les égalités, sans défaire puis refaire le tri à chaque progression.
-    qint64 rank=0;
-    for(const auto &value:queueOrder) {
-        const auto key=value.toObject();auto *row=key["index"].isNull()?jobRows.value(key["job"].toInteger()):entryRow(key["job"].toInteger(),key["index"].toInt());
-        if(row && row->data(0,TableView::QueueRankRole).toLongLong()!=rank)row->setData(0,TableView::QueueRankRole,rank);
-        ++rank;
+    if(structural) {
+        qint64 rank=0;
+        for(const auto &value:queueOrder) {
+            const auto key=value.toObject();auto *row=key["index"].isNull()?jobRows.value(key["job"].toInteger()):entryRow(key["job"].toInteger(),key["index"].toInt());
+            if(row && row->data(0,TableView::QueueRankRole).toLongLong()!=rank)row->setData(0,TableView::QueueRankRole,rank);
+            ++rank;
+        }
+        if(view->presentation().sorts.isEmpty())syncQueueOrder(queueOrder);
+        view->applyPresentation();
     }
-    if(view->presentation().sorts.isEmpty())syncQueueOrder(queueOrder);
-    view->applyPresentation();
     // Les actions d’un menu déjà ouvert suivent aussi les transitions sans nouvelle sélection.
     updateRowActions();
     updateConflictPanel(conflicts);

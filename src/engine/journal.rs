@@ -30,6 +30,14 @@ pub(super) struct Writer {
     length: u64,
     records: usize,
     poisoned: bool,
+    /// Des enregistrements écrits attendent le prochain fsync de ce journal.
+    unsynced: bool,
+    /// Longueur garantie par le dernier fsync réussi ; chaque enregistrement suivant la rappelle.
+    synced: u64,
+    /// Un fsync refusé a pu perdre des enregistrements différés : repartir d’un instantané complet.
+    rewrite: bool,
+    #[cfg(test)]
+    refuse_sync: bool,
     encoded: HashMap<u64, delta::Encoded>,
     // Éviter de sérialiser deux fois les gros lots à chaque sauvegarde.
     oversized: HashSet<u64>,
@@ -57,6 +65,25 @@ struct ReadRecord<'a> {
     full_jobs: Vec<&'a RawValue>,
     #[serde(default)]
     patches: Vec<delta::Patch>,
+    #[serde(default)]
+    entry_patches: Vec<ReadEntries>,
+}
+/// Format 3 : seules les lignes modifiées d’un lot déjà durable sont réécrites.
+#[derive(Deserialize)]
+struct ReadEntries {
+    id: u64,
+    state: TransferState,
+    execution_order: u64,
+    rate_limit: u64,
+    entries: Vec<(usize, Entry)>,
+}
+#[derive(Serialize)]
+struct WriteEntries<'a> {
+    id: u64,
+    state: TransferState,
+    execution_order: u64,
+    rate_limit: u64,
+    entries: Vec<(usize, &'a Entry)>,
 }
 enum LoadedJob {
     Snapshot(Box<snapshot::TrackedJob>),
@@ -72,6 +99,8 @@ enum FullJob<'a> {
 #[derive(Serialize)]
 struct WriteRecord<'a> {
     sequence: u64,
+    /// Octets du journal déjà durables avant cette écriture.
+    synced: u64,
     header: &'a RawValue,
     ids: &'a [u64],
     // Les lecteurs anciens attendent un tableau : null leur impose un refus sûr.
@@ -79,6 +108,27 @@ struct WriteRecord<'a> {
     format: u32,
     full_jobs: Vec<FullJob<'a>>,
     patches: Vec<delta::Patch>,
+    #[serde(skip_serializing_if = "Vec::is_empty")]
+    entry_patches: Vec<WriteEntries<'a>>,
+}
+/// Écriture préparée sous le verrou du moteur, puis rendue durable sans le conserver.
+pub(super) struct Pending {
+    bytes: Vec<u8>,
+    header: Option<settings::Cached>,
+    ids: Vec<u64>,
+    revisions: HashMap<u64, u64>,
+    kind: PendingKind,
+}
+enum PendingKind {
+    Checkpoint,
+    Record {
+        sequence: u64,
+        encoded: Vec<(u64, delta::Encoded)>,
+        cache_size: usize,
+        /// Lots écrits sans base JSON réutilisable par un prochain delta.
+        uncached: HashSet<u64>,
+        oversized: Vec<u64>,
+    },
 }
 #[derive(Serialize)]
 struct Checkpoint<'a> {
@@ -125,7 +175,7 @@ fn fingerprint(meta: &fs::Metadata) -> Fingerprint {
     )
 }
 fn failure(error: impl std::fmt::Display) -> String {
-    format!("Journal Gad : {error}")
+    format!("Gad journal: {error}")
 }
 
 /// Les fichiers de journal suivent la même règle de lecture et d’écriture :
@@ -141,9 +191,50 @@ fn regular_file(path: &Path) -> Result<Option<fs::File>, String> {
         Err(error) => return Err(failure(error)),
     };
     if !file.metadata().map_err(failure)?.is_file() {
-        return Err(failure("le journal n’est pas un fichier ordinaire"));
+        return Err(failure("the journal is not a regular file"));
     }
     Ok(Some(file))
+}
+
+/// Extrait un enregistrement intact, sans sa somme de contrôle ni sa fin de ligne.
+fn verified_payload(line: &[u8]) -> Result<&[u8], String> {
+    if line.len() < 34 || line[32] != b' ' || !line.ends_with(b"\n") {
+        return Err(failure("damaged incremental record"));
+    }
+    let payload = &line[33..line.len() - 1];
+    if format!("{:x}", md5::compute(payload)).as_bytes() != &line[..32] {
+        return Err(failure("incorrect journal checksum"));
+    }
+    Ok(payload)
+}
+/// Une coupure de courant laisse des pages nulles là où un enregistrement différé n’a pas atteint
+/// le disque ; le JSON n’en contient jamais. Cette fin n’a autorisé aucun effet de fichier, sauf si
+/// un enregistrement intact postérieur atteste que la zone endommagée était déjà durable.
+fn lost_tail(line: &[u8], offset: u64, reader: &mut impl BufRead) -> Result<bool, String> {
+    #[derive(Deserialize)]
+    struct Proof {
+        // Absent des anciens journaux, dont chaque enregistrement était durable.
+        synced: Option<u64>,
+    }
+    let Some(first) = line.iter().position(|byte| *byte == 0) else {
+        return Ok(false);
+    };
+    let damaged = offset + first as u64;
+    let last = line.iter().rposition(|byte| *byte == 0).unwrap_or(first);
+    // La fin de ligne perdue peut avoir collé un enregistrement intact à la zone nulle.
+    let mut next = line[last + 1..].to_vec();
+    loop {
+        if let Ok(payload) = verified_payload(&next) {
+            let proof: Proof = serde_json::from_slice(payload).map_err(failure)?;
+            if proof.synced.is_none_or(|synced| synced > damaged) {
+                return Ok(false);
+            }
+        }
+        next.clear();
+        if reader.read_until(b'\n', &mut next).map_err(failure)? == 0 {
+            return Ok(true);
+        }
+    }
 }
 
 /// Rejoue seulement des enregistrements complets, contigus et vérifiés.
@@ -163,7 +254,7 @@ pub(super) fn load(path: &Path) -> Result<(State, u64), String> {
     if snapshot.is_none() {
         if let Some(file) = &log {
             if file.metadata().map_err(failure)?.len() > 0 {
-                return Err(failure("instantané absent, journal incrémental conservé"));
+                return Err(failure("snapshot missing, incremental journal kept"));
             }
         }
     }
@@ -180,14 +271,16 @@ pub(super) fn load(path: &Path) -> Result<(State, u64), String> {
             .insert(id, LoadedJob::Snapshot(Box::new(job)))
             .is_some()
         {
-            return Err(failure("identifiant de lot répété"));
+            return Err(failure("duplicate batch identifier"));
         }
         ids.push(id);
     }
     if let Some(file) = log {
         let mut reader = BufReader::with_capacity(64 * 1024, file);
         let mut line = Vec::new();
+        let mut offset = 0;
         loop {
+            offset += line.len() as u64;
             line.clear();
             if reader.read_until(b'\n', &mut line).map_err(failure)? == 0 {
                 break;
@@ -195,13 +288,12 @@ pub(super) fn load(path: &Path) -> Result<(State, u64), String> {
             if !line.ends_with(b"\n") {
                 break;
             }
-            if line.len() < 34 || line[32] != b' ' {
-                return Err(failure("enregistrement incrémental endommagé"));
-            }
-            let payload = &line[33..line.len() - 1];
-            if format!("{:x}", md5::compute(payload)).as_bytes() != &line[..32] {
-                return Err(failure("somme du journal incorrecte"));
-            }
+            let payload = match verified_payload(&line) {
+                Ok(payload) => payload,
+                // Le chargement publie ensuite un instantané complet et vide ce journal.
+                Err(_) if lost_tail(&line, offset, &mut reader)? => break,
+                Err(error) => return Err(error),
+            };
             let record: ReadRecord<'_> = serde_json::from_slice(payload).map_err(failure)?;
             if record.sequence <= base_sequence {
                 continue;
@@ -209,45 +301,68 @@ pub(super) fn load(path: &Path) -> Result<(State, u64), String> {
             if record.sequence
                 != sequence
                     .checked_add(1)
-                    .ok_or_else(|| failure("séquence épuisée"))?
+                    .ok_or_else(|| failure("sequence exhausted"))?
             {
-                return Err(failure("séquence du journal discontinue"));
+                return Err(failure("gap in the journal sequence"));
             }
             if !record.header.get().starts_with('{') {
-                return Err(failure("réglages du journal invalides"));
+                return Err(failure("invalid journal settings"));
             }
             let live = record.ids.iter().copied().collect::<HashSet<_>>();
             if live.len() != record.ids.len() {
-                return Err(failure("ordre de lots invalide"));
+                return Err(failure("invalid batch order"));
             }
             let full = match (record.format, record.jobs) {
-                (None, Some(full)) if record.full_jobs.is_empty() && record.patches.is_empty() => {
+                (None, Some(full))
+                    if record.full_jobs.is_empty()
+                        && record.patches.is_empty()
+                        && record.entry_patches.is_empty() =>
+                {
                     full
                 }
-                (Some(2), None) => record.full_jobs,
-                _ => return Err(failure("format de journal inconnu ou incohérent")),
+                (Some(2), None) if record.entry_patches.is_empty() => record.full_jobs,
+                (Some(3), None) => record.full_jobs,
+                _ => return Err(failure("unknown or inconsistent journal format")),
             };
             jobs.retain(|id, _| live.contains(id));
             let mut updated = HashSet::new();
             for raw in full {
                 let id = delta::id(raw)?;
                 if !live.contains(&id) || !updated.insert(id) {
-                    return Err(failure("lot hors de l’ordre ou répété"));
+                    return Err(failure("batch out of order or duplicated"));
                 }
                 jobs.insert(id, LoadedJob::Encoded(delta::Encoded::new(raw.to_owned())));
             }
             for patch in record.patches {
                 if !live.contains(&patch.id) || !updated.insert(patch.id) {
-                    return Err(failure("delta hors de l’ordre ou répété"));
+                    return Err(failure("delta out of order or duplicated"));
                 }
                 let Some(LoadedJob::Encoded(base)) = jobs.get(&patch.id) else {
-                    return Err(failure("base du delta absente"));
+                    return Err(failure("delta base missing"));
                 };
                 let encoded = patch.apply(base)?;
                 jobs.insert(patch.id, LoadedJob::Encoded(encoded));
             }
+            for patch in record.entry_patches {
+                if !live.contains(&patch.id) || !updated.insert(patch.id) {
+                    return Err(failure("rows out of order or duplicated"));
+                }
+                let mut job = match jobs.remove(&patch.id) {
+                    Some(LoadedJob::Snapshot(job)) => job,
+                    Some(LoadedJob::Encoded(encoded)) => decode(patch.id, &encoded)?,
+                    None => return Err(failure("row base missing")),
+                };
+                job.set_state(patch.state);
+                job.set_execution_order(patch.execution_order);
+                job.set_rate(patch.rate_limit);
+                for (index, entry) in patch.entries {
+                    *job.entry_mut(index)
+                        .ok_or_else(|| failure("row outside the batch"))? = entry;
+                }
+                jobs.insert(patch.id, LoadedJob::Snapshot(job));
+            }
             if live.iter().any(|id| !jobs.contains_key(id)) {
-                return Err(failure("lot manquant dans le journal"));
+                return Err(failure("batch missing from the journal"));
             }
             if last_header
                 .as_ref()
@@ -266,20 +381,18 @@ pub(super) fn load(path: &Path) -> Result<(State, u64), String> {
         .into_iter()
         .map(|id| match jobs.remove(&id).unwrap() {
             LoadedJob::Snapshot(job) => Ok(*job),
-            LoadedJob::Encoded(encoded) => {
-                serde_json::from_str::<snapshot::TrackedJob>(encoded.raw.get())
-                    .map_err(failure)
-                    .and_then(|job| {
-                        if job.id == id {
-                            Ok(job)
-                        } else {
-                            Err(failure("identité de lot incohérente"))
-                        }
-                    })
-            }
+            LoadedJob::Encoded(encoded) => decode(id, &encoded).map(|job| *job),
         })
         .collect::<Result<Vec<_>, String>>()?;
     Ok((state, sequence))
+}
+fn decode(id: u64, encoded: &delta::Encoded) -> Result<Box<snapshot::TrackedJob>, String> {
+    let job = serde_json::from_str::<snapshot::TrackedJob>(encoded.raw.get()).map_err(failure)?;
+    if job.id == id {
+        Ok(Box::new(job))
+    } else {
+        Err(failure("inconsistent batch identity"))
+    }
 }
 /// Encoder un enregistrement complet avec son empreinte avant toute E/S durable.
 fn encode_record(value: &impl Serialize) -> Result<Vec<u8>, String> {
@@ -333,7 +446,7 @@ impl Writer {
             || (append && self.log_identity.is_none())
             || (self.log_identity.is_some() && meta.len() != self.length)
         {
-            return Err(failure("journal incrémental modifié hors de Gad"));
+            return Err(failure("incremental journal modified outside Gad"));
         }
         Ok(())
     }
@@ -351,27 +464,63 @@ impl Writer {
         Ok(file)
     }
 
-    /// Une seule instance sous le verrou writer ; state doit rester stable pendant la capture.
+    /// Capture puis écriture d’un état déjà stable ; le moteur sépare ces deux étapes.
+    #[cfg(test)]
     pub(super) fn save(
         &mut self,
         path: &Path,
         state: &State,
         checkpoint: bool,
     ) -> Result<(), String> {
+        match self.capture(path, state, checkpoint)? {
+            Some(pending) => self.commit(path, pending, true),
+            None => Ok(()),
+        }
+    }
+    #[cfg(test)]
+    pub(super) fn unsynced(&self) -> bool {
+        self.unsynced
+    }
+    /// Rend durables les enregistrements différés, même si plus rien n’a changé depuis.
+    pub(super) fn sync(&mut self, path: &Path) -> Result<(), String> {
+        if self.unsynced {
+            let log = self.open_log(path, true)?;
+            if let Err(error) = self.sync_log(&log) {
+                self.rewrite = true;
+                return Err(failure(error));
+            }
+            self.unsynced = false;
+            self.synced = self.length;
+        }
+        Ok(())
+    }
+    fn sync_log(&self, log: &fs::File) -> std::io::Result<()> {
+        #[cfg(test)]
+        if self.refuse_sync {
+            return Err(std::io::Error::from_raw_os_error(5));
+        }
+        log.sync_all()
+    }
+    /// Prépare l’écriture sans aucune attente de disque. Le verrou writer doit rester pris
+    /// jusqu’à `commit` ; celui de state peut être rendu dès le retour de cette fonction.
+    pub(super) fn capture(
+        &self,
+        path: &Path,
+        state: &State,
+        checkpoint: bool,
+    ) -> Result<Option<Pending>, String> {
         if self.poisoned {
-            return Err(failure(
-                "écriture précédente incertaine, redémarrage nécessaire",
-            ));
+            return Err(failure("previous write uncertain, restart required"));
         }
         let meta = match fs::symlink_metadata(path) {
             Ok(meta) if meta.is_file() => Some(meta),
             Err(error) if error.kind() == std::io::ErrorKind::NotFound => None,
-            Ok(_) => return Err(failure("l’instantané n’est pas un fichier ordinaire")),
+            Ok(_) => return Err(failure("the snapshot is not a regular file")),
             Err(error) => return Err(failure(error)),
         };
         if let (Some(expected), Some(meta)) = (self.snapshot, meta.as_ref()) {
             if fingerprint(meta) != expected {
-                return Err(failure("instantané modifié hors de Gad"));
+                return Err(failure("snapshot modified outside Gad"));
             }
         }
         let revisions = state
@@ -386,26 +535,41 @@ impl Writer {
             .is_none_or(|header| !header.matches(state));
         // Ne pas compacter un historique inchangé au seul motif que le seuil est atteint.
         if !checkpoint
+            && !self.rewrite
             && self.snapshot.is_some()
             && meta.is_some()
             && !header_changed
             && self.ids == ids
             && self.revisions == revisions
         {
-            return Ok(());
+            return Ok(None);
         }
         if checkpoint
+            || self.rewrite
             || self.snapshot.is_none()
             || meta.is_none()
-            || self.records >= MAX_RECORDS
+            // Un gros instantané n’est réécrit qu’après un volume comparable de changements :
+            // le compter seulement en enregistrements coûterait plusieurs Mio tous les dix fichiers.
+            || (self.records >= MAX_RECORDS
+                && self.length >= self.snapshot.map_or(0, |snapshot| snapshot.2))
             || self.length >= MAX_BYTES
         {
-            return self.checkpoint(path, state, ids, revisions);
+            return Ok(Some(Pending {
+                bytes: serde_json::to_vec(&Checkpoint {
+                    state,
+                    sequence: self.sequence,
+                })
+                .map_err(failure)?,
+                header: Some(settings::Cached::new(state)?),
+                ids,
+                revisions,
+                kind: PendingKind::Checkpoint,
+            }));
         }
         let sequence = self
             .sequence
             .checked_add(1)
-            .ok_or_else(|| failure("séquence épuisée"))?;
+            .ok_or_else(|| failure("sequence exhausted"))?;
         // Ne publier le nouveau cache qu'après l'écriture durable de son enregistrement.
         let header = header_changed
             .then(|| settings::Cached::new(state))
@@ -414,11 +578,30 @@ impl Writer {
         let mut cache_size = 0;
         let mut fallback = Vec::new();
         let mut oversized = Vec::new();
+        let mut entry_patches = Vec::new();
         for job in state
             .jobs
             .iter()
             .filter(|job| self.revisions.get(&job.id) != Some(&job.revision()))
         {
+            // Cas courant d’un transfert : quelques lignes changent dans un lot déjà durable.
+            if let Some(indices) = self
+                .revisions
+                .get(&job.id)
+                .and_then(|since| job.entries_since(*since))
+            {
+                entry_patches.push(WriteEntries {
+                    id: job.id,
+                    state: job.state,
+                    execution_order: job.execution_order,
+                    rate_limit: job.rate_limit,
+                    entries: indices
+                        .into_iter()
+                        .map(|index| (index, &job.entries[index]))
+                        .collect(),
+                });
+                continue;
+            }
             if cache_size >= MAX_CACHE_BYTES || self.oversized.contains(&job.id) {
                 fallback.push(job);
                 continue;
@@ -452,23 +635,77 @@ impl Writer {
                 full_jobs.push(FullJob::Raw(&encoded.raw));
             }
         }
-        let uncached = fallback.iter().map(|job| job.id).collect::<HashSet<_>>();
+        let uncached = fallback
+            .iter()
+            .map(|job| job.id)
+            .chain(entry_patches.iter().map(|patch| patch.id))
+            .collect::<HashSet<_>>();
         full_jobs.extend(fallback.into_iter().map(FullJob::Job));
         let bytes = encode_record(&WriteRecord {
             sequence,
+            synced: self.synced,
             header: &header
                 .as_ref()
                 .or(self.header.as_ref())
-                .ok_or_else(|| failure("en-tête du journal absent"))?
+                .ok_or_else(|| failure("journal header missing"))?
                 .raw,
             ids: &ids,
             jobs: None,
-            format: 2,
+            format: if entry_patches.is_empty() { 2 } else { 3 },
             full_jobs,
             patches,
+            entry_patches,
         })?;
+        Ok(Some(Pending {
+            bytes,
+            header,
+            ids,
+            revisions,
+            kind: PendingKind::Record {
+                sequence,
+                encoded: pending,
+                cache_size,
+                uncached,
+                oversized,
+            },
+        }))
+    }
+    /// Rend la capture durable. En cas de refus, la prochaine capture reprend les mêmes changements.
+    /// `durable` à faux laisse l’enregistrement dans le cache du système : il survit à l’arrêt de
+    /// Gad, et une coupure de courant ne peut perdre que la fin du journal, déjà ignorée à la lecture.
+    pub(super) fn commit(
+        &mut self,
+        path: &Path,
+        pending: Pending,
+        durable: bool,
+    ) -> Result<(), String> {
+        let Pending {
+            bytes,
+            header,
+            ids,
+            revisions,
+            kind,
+        } = pending;
+        let PendingKind::Record {
+            sequence,
+            encoded: pending,
+            cache_size,
+            uncached,
+            oversized,
+        } = kind
+        else {
+            let header = header.ok_or_else(|| failure("journal header missing"))?;
+            return self.checkpoint(path, &bytes, header, ids, revisions);
+        };
         let mut log = self.open_log(path, true)?;
-        if let Err(error) = log.write_all(&bytes).and_then(|_| log.sync_all()) {
+        let mut written = log.write_all(&bytes);
+        if durable && written.is_ok() {
+            written = self.sync_log(&log);
+            // Linux peut oublier les pages refusées : un prochain fsync réussi ne prouverait rien
+            // pour les enregistrements différés qui précèdent celui-ci.
+            self.rewrite |= written.is_err();
+        }
+        if let Err(error) = written {
             // Le refus n’autorise aucun effet de fichier. Revenir à la dernière frontière durable.
             if log
                 .set_len(self.length)
@@ -479,6 +716,7 @@ impl Writer {
             }
             return Err(failure(error));
         }
+        self.unsynced = !durable;
         // La base ne change qu’après fsync réussi ; un refus conserve la dernière base durable.
         let live = ids.iter().copied().collect::<HashSet<_>>();
         let replaced = pending.iter().map(|(id, _)| *id).collect::<HashSet<_>>();
@@ -498,6 +736,9 @@ impl Writer {
         self.oversized.retain(|id| live.contains(id));
         self.oversized.extend(oversized);
         self.length += bytes.len() as u64;
+        if durable {
+            self.synced = self.length;
+        }
         self.sequence = sequence;
         self.records += 1;
         if let Some(header) = header {
@@ -511,28 +752,23 @@ impl Writer {
     fn checkpoint(
         &mut self,
         path: &Path,
-        state: &State,
+        bytes: &[u8],
+        header: settings::Cached,
         ids: Vec<u64>,
         revisions: HashMap<u64, u64>,
     ) -> Result<(), String> {
-        let header = settings::Cached::new(state)?;
-        let parent = path.parent().ok_or_else(|| failure("dossier absent"))?;
+        let parent = path.parent().ok_or_else(|| failure("folder missing"))?;
         fs::DirBuilder::new()
             .recursive(true)
             .mode(0o700)
             .create(parent)
             .map_err(failure)?;
-        let bytes = serde_json::to_vec(&Checkpoint {
-            state,
-            sequence: self.sequence,
-        })
-        .map_err(failure)?;
         // Valider le WAL avant la publication évite de remplacer l’instantané si son journal a été substitué.
         let log = self.open_log(path, false)?;
         let pinned_log = fingerprint(&log.metadata().map_err(failure)?);
         let (mut output, temporary) = snapshot_temporary(path)?;
         output
-            .write_all(&bytes)
+            .write_all(bytes)
             .and_then(|_| output.sync_all())
             .map_err(failure)?;
         temporary
@@ -546,7 +782,7 @@ impl Writer {
         self.poisoned = true;
         self.validate_log(path, &log, false)?;
         if fingerprint(&log.metadata().map_err(failure)?) != pinned_log {
-            return Err(failure("journal incrémental modifié hors de Gad"));
+            return Err(failure("incremental journal modified outside Gad"));
         }
         // Le descripteur est celui qui a été validé : aucun O_TRUNC ne précède les contrôles.
         log.set_len(0)
@@ -561,6 +797,9 @@ impl Writer {
         self.encoded.clear();
         self.oversized.clear();
         self.length = 0;
+        self.synced = 0;
+        self.rewrite = false;
+        self.unsynced = false;
         self.records = 0;
         self.header = Some(header);
         self.ids = ids;
@@ -1107,6 +1346,80 @@ mod tests {
         assert_ne!(writer.header.as_ref().unwrap().raw.get().as_ptr(), pointer);
         assert_eq!(state_value(&load(&path).unwrap().0), state_value(&state));
     }
+    /// Journal dont le premier enregistrement est durable et les trois suivants différés.
+    fn deferred(f: &Fixture) -> (Writer, State, u64) {
+        let mut writer = Writer::default();
+        let mut state = State::default();
+        writer.save(&f.path(), &state, false).unwrap();
+        state.rate_limit = 6;
+        writer.save(&f.path(), &state, false).unwrap();
+        let durable = writer.length;
+        for rate in 7..10 {
+            state.rate_limit = rate;
+            let pending = writer.capture(&f.path(), &state, false).unwrap().unwrap();
+            writer.commit(&f.path(), pending, false).unwrap();
+        }
+        (writer, state, durable)
+    }
+    fn zero(path: &Path, start: u64, length: usize) {
+        use std::os::unix::fs::FileExt;
+        let log = OpenOptions::new().write(true).open(log_path(path)).unwrap();
+        log.write_all_at(&vec![0; length], start).unwrap();
+    }
+    #[test]
+    /// Une coupure de courant ne doit pas empêcher Gad de démarrer.
+    fn deferred_records_lost_by_a_power_cut_are_ignored() {
+        // Au milieu d’un enregistrement, puis en effaçant aussi sa fin de ligne.
+        for length in [20, 400] {
+            let f = Fixture::new();
+            let (_, _, durable) = deferred(&f);
+            zero(&f.path(), durable + 40, length);
+            assert_eq!(load(&f.path()).unwrap().0.rate_limit, 6);
+            // Le chargement réel remplace la fin perdue et le journal reste utilisable.
+            let engine = Engine::persistent(f.path()).unwrap();
+            engine
+                .request(r#"{"command":"configure","rate_limit":42}"#)
+                .unwrap();
+            assert_eq!(load(&f.path()).unwrap().0.rate_limit, 42);
+        }
+    }
+    #[test]
+    /// Une zone attestée durable par un enregistrement suivant reste une vraie corruption.
+    fn damage_below_the_durable_boundary_is_still_rejected() {
+        let f = Fixture::new();
+        let (mut writer, mut state, durable) = deferred(&f);
+        writer.sync(&f.path()).unwrap();
+        state.rate_limit = 11;
+        writer.save(&f.path(), &state, false).unwrap();
+        zero(&f.path(), durable + 40, 20);
+        let before = fs::read(log_path(&f.path())).unwrap();
+        assert!(load(&f.path()).is_err());
+        assert_eq!(fs::read(log_path(&f.path())).unwrap(), before);
+    }
+    #[test]
+    /// Après un fsync refusé, seul un instantané complet prouve que rien n’a été perdu.
+    fn refused_sync_is_followed_by_a_full_snapshot() {
+        for change in [false, true] {
+            let f = Fixture::new();
+            let (mut writer, mut state, _) = deferred(&f);
+            writer.refuse_sync = true;
+            if change {
+                state.rate_limit = 12;
+                assert!(writer.save(&f.path(), &state, false).is_err());
+            } else {
+                assert!(writer.sync(&f.path()).is_err());
+            }
+            assert!(writer.unsynced());
+            writer.refuse_sync = false;
+            writer.save(&f.path(), &state, false).unwrap();
+            assert!(!writer.unsynced());
+            assert_eq!(fs::metadata(log_path(&f.path())).unwrap().len(), 0);
+            assert_eq!(
+                state_value(&load(&f.path()).unwrap().0),
+                state_value(&state)
+            );
+        }
+    }
     #[test]
     fn rejected_record_does_not_publish_pending_header() {
         let f = Fixture::new();
@@ -1248,7 +1561,7 @@ mod tests {
         assert!(writer
             .save(&path, &state, true)
             .unwrap_err()
-            .contains("instantané modifié hors de Gad"));
+            .contains("snapshot modified outside Gad"));
         let (reloaded, sequence) = load(&path).unwrap();
         assert_eq!(state_value(&reloaded), state_value(&state));
         writer = Writer {

@@ -1,6 +1,6 @@
 # Gad — Documentation
 
-Version 0.4.0 · Français
+Version 0.5.0 · Français
 
 ## Choisir un guide
 

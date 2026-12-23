@@ -48,15 +48,9 @@ impl Engine {
             .and_then(|s| s.to_str())
             .ok_or("Invalid copy source.")?;
         let (stem, extension) = if directory {
-            (name, String::new())
+            (name, "")
         } else {
-            (
-                source.file_stem().and_then(|s| s.to_str()).unwrap_or(name),
-                source
-                    .extension()
-                    .map(|s| format!(".{}", s.to_string_lossy()))
-                    .unwrap_or_default(),
-            )
+            split_name(name)
         };
         for number in 1..=100_000 {
             self.checkpoint_preparation_or_scan(id)?;

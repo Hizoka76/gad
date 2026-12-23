@@ -1,10 +1,10 @@
 # Gad — Guide utilisateur
 
-**Gestionnaire Avancé de Duplication · Version 0.4.0**
+**Gestionnaire Avancé de Duplication · Version 0.5.0**
 
 **Gad, il copie.**
 
-Documentation de l’interface actuelle, mise à jour le 8 novembre 2026.
+Documentation de l’interface actuelle, mise à jour le 23 décembre 2026.
 
 [Démarrage rapide](DEMARRAGE_RAPIDE.md)
 
@@ -77,7 +77,7 @@ Les [releases GitHub](https://github.com/Hizoka76/gad/releases/latest) proposent
 
 #### Paquet Debian `.deb`
 
-Téléchargez le paquet adapté à votre architecture, puis installez-le avec APT pour résoudre les dépendances disponibles dans vos dépôts :
+Téléchargez le paquet **amd64** (PC Intel ou AMD 64 bits, seule architecture prise en charge), puis installez-le avec APT pour résoudre les dépendances disponibles dans vos dépôts :
 
 ```sh
 sudo apt install ./gad_VERSION_amd64.deb
@@ -436,7 +436,7 @@ L’ordre est enregistré. **Traiter ensuite n’interrompt pas un fichier en co
 
 Pour agir sur une partie seulement, sélectionnez les lignes et utilisez **Mettre en pause** ou **Reprendre** au clic droit. Mettre un lot en pause permet aux autres lots de continuer lorsqu’ils sont admissibles.
 
-La pause prend effet à un point de contrôle : elle ne coupe pas brutalement une lecture ou une écriture déjà engagée. La reprise ciblée retire aussi la pause globale pour permettre à la sélection d’avancer. Une pause propre à un autre lot reste applicable.
+La pause prend effet à un point de contrôle : elle ne coupe pas brutalement une lecture ou une écriture déjà engagée. Si toute la file est en pause, **Reprendre** au clic droit fait avancer **seulement les lignes choisies** : le reste attend toujours, et le bouton affiche encore **Reprendre la file**. Un fichier suspendu en cours de copie cède alors sa place et garde les octets déjà copiés ; vers un service distant sans point de reprise, il repartira du début. **Réactiver les lignes annulées** suit la même règle.
 
 Une annulation peut être demandée même pendant une pause. La remise en état peut aussi se dérouler lorsque la file est globalement en pause.
 
@@ -471,12 +471,14 @@ Lorsqu’un fichier porte déjà le même nom dans la destination, Gad affiche u
 | Choix | Résultat |
 | --- | --- |
 | **Conserver le fichier existant** | Ignore la copie de ce fichier. Le fichier destination reste inchangé et la source est conservée. |
-| **Garder les deux** | Copie sous un nom libre, par exemple `photo (copie 1).jpg`. |
+| **Garder les deux** | Copie sous un nom libre, par exemple `photo (1).jpg`. |
 | **Remplacer le fichier existant** | La source devient le nouveau fichier cible ; l’ancienne destination est gardée dans une sauvegarde de remise en état. |
 
-La case **Appliquer ce choix aux prochains conflits du lot #…** concerne ce lot seulement. Elle se décoche lorsque vous passez à un autre conflit affiché.
+Un conflit ne retient pas les autres fichiers : Gad met la ligne de côté, poursuit le reste du lot et de la file, et attend votre réponse. Seules les demandes suivantes qui utilisent les mêmes chemins attendent aussi.
 
-Si plusieurs conflits attendent, le sélecteur permet de choisir celui à examiner. **Voir le fichier dans la liste** retrouve sa ligne, même si le filtre la masquait. L’arrivée d’un autre conflit ne change pas automatiquement le fichier sur lequel vous êtes en train de décider.
+La case **Appliquer ce choix à tous les conflits du lot #…** concerne ce lot seulement, pour ses conflits présents et à venir. Elle se décoche lorsque vous passez à un autre conflit affiché.
+
+Si plusieurs conflits attendent, le sélecteur permet de choisir celui à examiner ; il montre les 200 premiers et le titre les compte tous. **Voir le fichier dans la liste** retrouve sa ligne, même si le filtre la masquait. L’arrivée d’un autre conflit ne change pas automatiquement le fichier sur lequel vous êtes en train de décider.
 
 Un fichier qui occupe la place d’un dossier, ou un lien symbolique dans un chemin cible de dossier, peut provoquer une erreur explicite plutôt qu’un remplacement automatique de dossier.
 
@@ -610,7 +612,7 @@ Cette option **contrôle sans reproduire les propriétés manquantes**. Elle n�
 
 Cochez **Vérifier l’espace disponible** avant d’ajouter les transferts à contrôler. L’option est désactivée par défaut et son choix est mémorisé. Chaque lot conserve son réglage de création.
 
-Avant de démarrer un lot, Gad additionne les fichiers restant à écrire dans les lots déjà analysés, y compris ceux en attente ou en pause sur le même volume. Les volumes distincts sont calculés séparément. Les sauvegardes et anciennes destinations occupent déjà le disque : leur place n’est jamais considérée comme libérée pendant un remplacement. Les blocs des temporaires de reprise reconnus ne sont pas comptés une seconde fois. Un déplacement rapide par renommage ne nécessite pas une seconde copie de son contenu.
+Avant de démarrer un lot, Gad additionne ses fichiers restant à écrire, ceux des lots qui passent avant lui et ceux du lot déjà en cours sur le même volume. Un lot placé plus loin dans la file, ou une ligne en pause, ne le bloque pas : il sera contrôlé à son tour. Les volumes distincts sont calculés séparément. Les sauvegardes et anciennes destinations occupent déjà le disque : leur place n’est jamais considérée comme libérée pendant un remplacement. Les blocs des temporaires de reprise reconnus ne sont pas comptés une seconde fois. Un déplacement rapide par renommage ne nécessite pas une seconde copie de son contenu. Pour un fichier creux sur un disque local, seules les zones contenant des données sont comptées.
 
 Si la place est **confirmée insuffisante**, le lot passe en erreur avant de commencer. Le détail indique les octets nécessaires et disponibles. Libérez de la place ou réduisez la file, puis utilisez **Réactiver l’opération** dans le menu de la ligne.
 
@@ -740,8 +742,10 @@ Pour remettre en état un transfert vers un téléphone ou un partage, le montag
 
 - Les noms de fichiers doivent être en UTF-8. Un nom non pris en charge est refusé plutôt que converti vers un autre nom.
 - Les fichiers spéciaux ne sont pas copiés comme des fichiers ordinaires.
-- Les permissions et la date des fichiers ordinaires sont conservées dans les limites prises en charge. Propriétaires, ACL, attributs étendus et métadonnées des dossiers ne sont pas reproduits intégralement.
-- Les liens symboliques sont reproduits comme liens ; leur contenu cible n’est pas recopié à leur place. Les liens physiques et fichiers creux ne sont pas préservés comme tels.
+- Un élément refusé ou illisible devient une ligne en erreur ; le reste du lot est transféré. Une fois la cause corrigée, réessayer la ligne : Gad analyse de nouveau l’élément, y compris le contenu d’un dossier. De même, une source disparue ou remplacée ne met que sa ligne en erreur lors d’une reprise ou d’un réessai.
+- Les permissions des fichiers, les dates de modification des fichiers et des dossiers, ainsi que les attributs utilisateur, comme les étiquettes, notes et commentaires de Dolphin, sont conservés lorsque la destination le permet. Les propriétaires, les ACL et les attributs système ne sont pas reproduits.
+- Les liens symboliques sont reproduits comme liens ; leur contenu cible n’est pas recopié à leur place. Les liens physiques ne sont pas préservés comme tels. Les zones vides d’un fichier creux, comme une image disque, le restent sur un disque local.
+- Une copie ne reprend pas les droits spéciaux setuid et setgid d’un programme ; un déplacement les garde seulement si le propriétaire et le groupe ne changent pas.
 - Les lots ne forment pas une transaction unique : une erreur ou une annulation peut laisser une partie terminée. Examiner les lignes avant de choisir entre annulation simple et remise en état.
 - Garder de l’espace disponible pour la copie temporaire et les fichiers remplacés conservés pour restauration.
 
@@ -767,7 +771,7 @@ Le menu contextuel **Coller avec Gad** est un service KIO partagé avec Dolphin.
 
 Pour utiliser **Ctrl+V**, ouvrir **Konqueror avec Gad** depuis le menu des applications, ou exécuter `gad-konqueror`. Ce lanceur charge un module uniquement dans Konqueror. Les fichiers sont envoyés à Gad dans le dossier de la vue active ; le collage de texte dans la barre d’adresse et les champs de saisie reste natif. **Maj+Inser** garde le collage KIO habituel. Les destinations distantes prises en charge restent utilisables.
 
-Le module expose aussi le dossier actif au menu **Coller dans le dossier ouvert avec Gad**. Il ne se base ni sur le titre de fenêtre ni sur une ancienne sélection. Le lanceur Konqueror habituel n’est pas remplacé. L’intégration Ctrl+V est validée avec Konqueror 26.08 (Qt 6). Si Konqueror est installé après Gad, relancer `python3 scripts/install.py` pour construire son module.
+Le module expose aussi le dossier actif au menu **Coller dans le dossier ouvert avec Gad**. Il ne se base ni sur le titre de fenêtre ni sur une ancienne sélection. Le lanceur Konqueror habituel n’est pas remplacé. L’intégration Ctrl+V est validée avec Konqueror 26.08 (Qt 6). Le module se construit seulement avec une installation depuis les sources : le paquet `.deb` ne le contient pas, et les paramètres masquent alors ses options. Si Konqueror est installé après Gad, relancer `python3 scripts/install.py` pour construire son module.
 
 ### Documentation depuis À propos {#about-documentation}
 

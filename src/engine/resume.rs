@@ -6,6 +6,9 @@ use std::time::{Duration, Instant};
 
 pub(super) const CHECKPOINT_BYTES: u64 = 64 * 1024 * 1024;
 pub(super) const CHECKPOINT_INTERVAL: Duration = Duration::from_secs(2);
+/// En fin de copie, un reste plus petit est recopié après un arrêt plutôt que journalisé :
+/// la publication qui suit écrit déjà son propre enregistrement durable.
+pub(super) const FINAL_POINT_BYTES: u64 = 1024 * 1024;
 
 #[derive(Clone, Serialize, Deserialize)]
 /// Le ctime complète les identités et mtime, notamment si une date a été rétablie après modification.
@@ -96,8 +99,8 @@ fn partial_path(
     index: usize,
     entry: &Entry,
 ) -> Result<(&Path, &undo::Record, &Point), String> {
-    let record = entry.undo.as_ref().ok_or("Journal de reprise absent")?;
-    let point = record.resume.as_ref().ok_or("Point de reprise absent")?;
+    let record = entry.undo.as_ref().ok_or("Resume journal missing")?;
+    let point = record.resume.as_ref().ok_or("Resume point missing")?;
     if record.result.is_some()
         || record.backup.is_some()
         || record.source_removed
@@ -106,15 +109,12 @@ fn partial_path(
     {
         return Err("Resume refused: publication or restoration must be verified".into());
     }
-    let path = record
-        .staging
-        .as_deref()
-        .ok_or("Temporaire de reprise absent")?;
+    let path = record.staging.as_deref().ok_or("Partial file missing")?;
     if !staging::matches(path, &entry.destination, id, index) {
         return Err("Resume refused: temporary file does not match this entry".into());
     }
     if point.digest.len() != 32 || !point.digest.bytes().all(|byte| byte.is_ascii_hexdigit()) {
-        return Err("Empreinte de reprise invalide".into());
+        return Err("Invalid resume fingerprint".into());
     }
     safe_parents(path)?;
     point.environment(entry)?;
@@ -207,21 +207,18 @@ impl Engine {
         if record.resume.is_none() {
             return Ok(());
         }
-        let path = record
-            .staging
-            .as_deref()
-            .ok_or("Temporaire de reprise absent")?;
+        let path = record.staging.as_deref().ok_or("Partial file missing")?;
         own_partial(
             record,
             path,
             &output.metadata().map_err(reconnect::io_error)?,
         )?;
-        let point = record.resume.as_mut().ok_or("Point de reprise absent")?;
+        let point = record.resume.as_mut().ok_or("Resume point missing")?;
         point.environment(entry)?;
         output
             .sync_all()
-            .map_err(|error| format!("Sauvegarde du point de reprise : {error}"))?;
-        fs::File::open(entry.destination.parent().ok_or("Parent absent")?)
+            .map_err(|error| format!("Saving the resume point: {error}"))?;
+        fs::File::open(entry.destination.parent().ok_or("Missing parent")?)
             .and_then(|parent| parent.sync_all())
             .map_err(reconnect::io_error)?;
         point.bytes = bytes;
@@ -253,12 +250,7 @@ impl Engine {
             .read(true)
             .custom_flags(0x20000 | 0x800)
             .open(path)
-            .map_err(|error| {
-                format!(
-                    "Temporaire de reprise indisponible : {}",
-                    reconnect::io_error(error)
-                )
-            })?;
+            .map_err(|error| format!("Partial file unavailable: {}", reconnect::io_error(error)))?;
         let initial = input.metadata().map_err(reconnect::io_error)?;
         own_partial(record, path, &initial)?;
         if initial.len() < point.bytes {
@@ -266,16 +258,17 @@ impl Engine {
                 "Resume refused: temporary file is shorter than the validated checkpoint".into(),
             );
         }
-        self.update(id, |job| {
-            job.entries[index].resume_checking = true;
-            job.entries[index].resume_checked = 0;
+        self.update_entry(id, index, |entry| {
+            entry.resume_checking = true;
+            entry.resume_checked = 0;
         });
         let mut left = point.bytes;
         let mut hash = md5::Context::new();
         let mut a = io_buffer(left, 1024 * 1024);
         let mut b = vec![0; a.len()];
         while left > 0 {
-            self.checkpoint_entry(id, index)?;
+            // Rien n’est encore modifié : la relecture pourra recommencer.
+            self.checkpoint_or_yield(id, index)?;
             let count = left.min(a.len() as u64) as usize;
             source
                 .read_exact(&mut a[..count])
@@ -308,7 +301,7 @@ impl Engine {
         {
             return Err("Resume refused: temporary file changed during verification".into());
         }
-        self.checkpoint_entry(id, index)?;
+        self.checkpoint_or_yield(id, index)?;
         // Une pause peut être intervenue depuis le dernier contrôle du préfixe.
         let mut output = reopen_verified(record, path, &input, &now)?;
         output.set_len(point.bytes).map_err(reconnect::io_error)?;
@@ -318,8 +311,7 @@ impl Engine {
         source
             .seek(SeekFrom::Start(point.bytes))
             .map_err(reconnect::io_error)?;
-        self.update(id, |job| {
-            let entry = &mut job.entries[index];
+        self.update_entry(id, index, |entry| {
             entry.resume_checking = false;
             entry.resumed_from = point.bytes;
             entry.copied = point.bytes;
@@ -364,7 +356,7 @@ impl Engine {
                     job.cancel = false;
                     job.state = TransferState::Scanning;
                     job.error.clear();
-                    job.resolution = None;
+                    job.resolutions.clear();
                     job.snapshot()
                 })
                 .collect::<Vec<_>>()
@@ -392,7 +384,7 @@ impl Engine {
         job: Job,
     ) -> Result<(PathBuf, Vec<Entry>, scheduling::Disks), String> {
         if !job.resume_enabled || !job.journaled {
-            return Err("Ce lot ne contient pas de journal de reprise compatible".into());
+            return Err("This batch has no compatible resume journal".into());
         }
         let mut entries = job.entries;
         if entries.is_empty() {
@@ -401,7 +393,7 @@ impl Engine {
                 self.scan(
                     job.id,
                     source,
-                    &destination.join(source.file_name().ok_or("Source invalide")?),
+                    &destination.join(source.file_name().ok_or("Invalid source")?),
                     &mut entries,
                 )?;
             }
@@ -409,8 +401,18 @@ impl Engine {
             return Ok((destination, entries, disks));
         }
         let mut empty_staging = Vec::new();
+        let mut refused = None;
         for (index, entry) in entries.iter_mut().enumerate() {
             self.checkpoint_preparation(job.id)?;
+            // Une ligne annulée ou retirée de la liste avant l’arrêt n’a rien à reprendre : elle n’est pas en erreur.
+            if (entry.cancel || entry.hidden)
+                && entry.interrupted
+                && entry.state == TransferState::Error
+            {
+                entry.state = TransferState::Cancelled;
+                entry.interrupted = false;
+                entry.error.clear();
+            }
             if entry.hidden
                 || entry.cancel
                 || matches!(
@@ -424,84 +426,20 @@ impl Engine {
             {
                 continue;
             }
-            safe_parents(&entry.source)?;
-            let source = fs::symlink_metadata(&entry.source).map_err(|error| {
-                format!(
-                    "Source de reprise indisponible : {}",
-                    reconnect::io_error(error)
-                )
-            })?;
-            if (source.dev(), source.ino()) != entry.identity
-                || source_kind(&source) != Some(entry.kind.as_str())
-            {
-                return Err("Resume refused: a source was replaced".into());
-            }
-            if let Some(record) = &entry.undo {
-                if record.resume.is_some() {
-                    let (path, record, point) = partial_path(job.id, index, entry)?;
-                    let meta = fs::symlink_metadata(path).map_err(|error| {
-                        format!(
-                            "Temporaire de reprise indisponible : {}",
-                            reconnect::io_error(error)
-                        )
-                    })?;
-                    own_partial(record, path, &meta)?;
-                    if meta.len() < point.bytes || point.bytes > source.len() {
-                        return Err("Inconsistent checkpoint".into());
-                    }
-                    entry.copied = point.bytes;
-                } else if entry.kind == "directory"
-                    && !record.source_dir_removed
-                    && !record.directory_move
+            if let Err(error) = resume_entry(job.id, index, entry, &mut empty_staging) {
+                // Un volume débranché suspend le lot ; un dossier cible remplacé rendrait ses fichiers ambigus.
+                self.check_connection(job.id)?;
+                let source = fs::symlink_metadata(&entry.source);
+                if entry.kind == "directory"
+                    && source.is_ok_and(|meta| (meta.dev(), meta.ino()) == entry.identity)
                 {
-                    if !record
-                        .result
-                        .as_ref()
-                        .is_some_and(|stamp| stamp.matches(&entry.destination))
-                    {
-                        if fs::symlink_metadata(&entry.destination)
-                            .is_err_and(|error| error.kind() == std::io::ErrorKind::NotFound)
-                        {
-                            empty_staging.push((index, record.clone()));
-                        } else {
-                            return Err("Resume refused: target folder changed".into());
-                        }
-                    }
-                } else if record.result.is_none()
-                    && record.backup.is_none()
-                    && !record.source_removed
-                {
-                    let path = record
-                        .staging
-                        .as_ref()
-                        .ok_or("Temporary file has no resume identity")?;
-                    match fs::symlink_metadata(path) {
-                        Ok(meta)
-                            if (meta.len() == 0
-                                || (entry.kind == "link" && meta.file_type().is_symlink()))
-                                && record
-                                    .staging_stamp
-                                    .as_ref()
-                                    .is_some_and(|stamp| stamp.owns_metadata(&meta)) => {}
-                        Err(error) if error.kind() == std::io::ErrorKind::NotFound => {}
-                        _ => {
-                            return Err(
-                                "Resume refused: no durable checkpoint for this temporary file"
-                                    .into(),
-                            )
-                        }
-                    }
-                    empty_staging.push((index, record.clone()));
-                } else {
-                    return Err("Resume refused: publication interrupted; use restoration".into());
+                    return Err(error);
                 }
+                refused.get_or_insert_with(|| error.clone());
+                refuse(entry, error);
             }
-            entry.state = TransferState::Waiting;
-            entry.error.clear();
-            entry.verified = 0;
-            entry.resume_checking = false;
-            entry.resume_checked = 0;
         }
+        nothing_left(&entries, refused)?;
         // Ces temporaires vides n’ont jamais reçu de contenu ; leur retrait précède un redémarrage de cette seule entrée.
         for (index, record) in empty_staging {
             self.checkpoint_preparation(job.id)?;
@@ -511,6 +449,150 @@ impl Engine {
         let disks = scheduling::disks_for_entries(&entries);
         Ok((job.destination, entries, disks))
     }
+}
+
+/// Une ligne impossible à reprendre porte son erreur ; son journal reste disponible pour la restaurer.
+pub(super) fn refuse(entry: &mut Entry, error: String) {
+    entry.state = TransferState::Error;
+    entry.error = error;
+    entry.interrupted = false;
+    entry.resume_checking = false;
+    entry.resume_checked = 0;
+}
+
+/// Si aucune ligne ne peut avancer, le lot entier reste récupérable, points de reprise compris.
+pub(super) fn nothing_left(entries: &[Entry], refused: Option<String>) -> Result<(), String> {
+    match refused {
+        Some(error) if !entries.iter().any(Entry::pending) => Err(error),
+        _ => Ok(()),
+    }
+}
+
+/// Remet une seule ligne interrompue en attente, ou explique pourquoi elle ne peut pas reprendre.
+fn resume_entry(
+    id: u64,
+    index: usize,
+    entry: &mut Entry,
+    empty_staging: &mut Vec<(usize, undo::Record)>,
+) -> Result<(), String> {
+    safe_parents(&entry.source)?;
+    let source = fs::symlink_metadata(&entry.source)
+        .map_err(|error| format!("Resume source unavailable: {}", reconnect::io_error(error)))?;
+    if (source.dev(), source.ino()) != entry.identity
+        || source_kind(&source) != Some(entry.kind.as_str())
+    {
+        return Err("Resume refused: a source was replaced".into());
+    }
+    if let Some(record) = &entry.undo {
+        if record.resume.is_some() {
+            let (path, record, point) = partial_path(id, index, entry)?;
+            let meta = match fs::symlink_metadata(path) {
+                Ok(meta) => meta,
+                // Un arrêt brutal peut avoir perdu ce temporaire, vide ou retiré juste avant par une
+                // annulation. Recommencer le fichier ne détruit rien si le volume est bien là.
+                Err(error)
+                    if error.kind() == std::io::ErrorKind::NotFound
+                        && (point.bytes == 0
+                            || record
+                                .staging_stamp
+                                .as_ref()
+                                .is_some_and(|stamp| stamp.volume(path).is_ok())) =>
+                {
+                    empty_staging.push((index, record.clone()));
+                    entry.copied = 0;
+                    entry.state = TransferState::Waiting;
+                    entry.error.clear();
+                    entry.verified = 0;
+                    entry.resume_checking = false;
+                    entry.resume_checked = 0;
+                    return Ok(());
+                }
+                Err(error) => {
+                    return Err(format!(
+                        "Partial file unavailable: {}",
+                        reconnect::io_error(error)
+                    ))
+                }
+            };
+            own_partial(record, path, &meta)?;
+            if meta.len() < point.bytes || point.bytes > source.len() {
+                return Err("Inconsistent checkpoint".into());
+            }
+            entry.copied = point.bytes;
+        } else if entry.kind == "directory" && !record.source_dir_removed && !record.directory_move
+        {
+            if !record
+                .result
+                .as_ref()
+                .is_some_and(|stamp| stamp.matches(&entry.destination))
+            {
+                if fs::symlink_metadata(&entry.destination)
+                    .is_err_and(|error| error.kind() == std::io::ErrorKind::NotFound)
+                {
+                    empty_staging.push((index, record.clone()));
+                } else {
+                    return Err("Resume refused: target folder changed".into());
+                }
+            }
+        } else if published(entry, record) {
+            // Seule la ligne « terminé » manque : le fichier est déjà en place et reconnu.
+            entry.state = TransferState::Done;
+            entry.interrupted = false;
+            entry.error.clear();
+            entry.copied = entry.size;
+            entry.resume_checking = false;
+            entry.resume_checked = 0;
+            return Ok(());
+        } else if record.result.is_none() && record.backup.is_none() && !record.source_removed {
+            let path = record
+                .staging
+                .as_ref()
+                .ok_or("Temporary file has no resume identity")?;
+            match fs::symlink_metadata(path) {
+                Ok(meta)
+                    if (meta.len() == 0
+                        || (entry.kind == "link" && meta.file_type().is_symlink()))
+                        && record
+                            .staging_stamp
+                            .as_ref()
+                            .is_some_and(|stamp| stamp.owns_metadata(&meta)) => {}
+                Err(error) if error.kind() == std::io::ErrorKind::NotFound => {}
+                _ => {
+                    return Err(
+                        "Resume refused: no durable checkpoint for this temporary file".into(),
+                    )
+                }
+            }
+            empty_staging.push((index, record.clone()));
+        } else {
+            return Err("Resume refused: publication interrupted; use restoration".into());
+        }
+    }
+    entry.state = TransferState::Waiting;
+    entry.error.clear();
+    entry.verified = 0;
+    entry.resume_checking = false;
+    entry.resume_checked = 0;
+    Ok(())
+}
+
+/// Une copie simple publiée juste avant un arrêt : même inode que le temporaire journalisé,
+/// contenu daté identique et temporaire disparu. Un remplacement ou un déplacement reste exclu.
+pub(super) fn published(entry: &Entry, record: &undo::Record) -> bool {
+    entry.kind != "directory"
+        && record.backup.is_none()
+        && !record.source_removed
+        && !record.rename_move
+        && !record.directory_move
+        && !record.reverted
+        && record
+            .result
+            .as_ref()
+            .is_some_and(|stamp| stamp.matches(&entry.destination))
+        && record.staging.as_ref().is_some_and(|path| {
+            fs::symlink_metadata(path)
+                .is_err_and(|error| error.kind() == std::io::ErrorKind::NotFound)
+        })
 }
 
 /// Décide des sauvegardes sans dépendre de la vitesse du disque.

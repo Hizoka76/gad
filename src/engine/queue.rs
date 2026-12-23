@@ -44,7 +44,7 @@ impl Engine {
             .as_array()
             .ok_or("Missing selected batches")?
             .iter()
-            .map(|id| id.as_u64().ok_or("Identifiant invalide"))
+            .map(|id| id.as_u64().ok_or("Invalid identifier"))
             .collect::<Result<Vec<_>, _>>()?;
         let selected_set = selected.iter().copied().collect::<HashSet<_>>();
         if selected.is_empty() || selected_set.len() != selected.len() {
@@ -57,7 +57,7 @@ impl Engine {
                     .jobs
                     .iter()
                     .find(|j| j.id == *id)
-                    .ok_or("Lot introuvable ; actualisez la liste")?;
+                    .ok_or("Batch not found; refresh the list")?;
                 if !movable(&state, job) {
                     return Err("Only queued or scanning batches can be reordered; active transfers are never interrupted".into());
                 }

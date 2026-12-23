@@ -1,10 +1,10 @@
 # Gad — Benutzerhandbuch {#gad-user-guide}
 
-**Gestionnaire Avancé de Duplication · Version 0.4.0**
+**Gestionnaire Avancé de Duplication · Version 0.5.0**
 
 **Gad, il copie.**
 
-Deutsche Ausgabe, aktualisiert am 8. November 2026.
+Deutsche Ausgabe, aktualisiert am 23. Dezember 2026.
 
 [Schnellstart](QUICK_START.de-DE.md) · [Französisch](GUIDE_UTILISATEUR.md) · [Alle Ausgaben](README.de-DE.md)
 
@@ -78,7 +78,7 @@ Die [GitHub-Releases](https://github.com/Hizoka76/gad/releases/latest) bieten me
 
 #### Debian-Paket `.deb`
 
-Laden Sie das Paket für Ihre Architektur herunter und installieren Sie es mit APT, um verfügbare Abhängigkeiten aus Ihren Paketquellen aufzulösen:
+Laden Sie das **amd64**-Paket (64-Bit-PC mit Intel oder AMD, die einzige unterstützte Architektur) herunter und installieren Sie es mit APT, um verfügbare Abhängigkeiten aus Ihren Paketquellen aufzulösen:
 
 ```sh
 sudo apt install ./gad_VERSION_amd64.deb
@@ -257,7 +257,7 @@ Ein anderes Ziel oder eine Copy-versus-Move-Änderung bleibt eine separate Anfra
 
 Gad validiert alle Roots und scannt die Anfrage, bevor eine ihrer Dateien kopiert wird. Die Vorbereitung auf einer Telefon- oder Netzwerkfreigabe kann einige Zeit dauern. Es wird ein Fehler gemeldet, anstatt stillschweigend nur den Teil zu starten, der erfolgreich gescannt wurde.
 
-Spezielle Dateien und Pfade außerhalb des unterstützten UTF-8-Vertrags werden abgelehnt. Ein symbolischer Quelllink wird als Link kopiert, einschließlich eines defekten Links. Gad durchläuft ihn nicht als Quellordner.
+Spezialdateien, Namen außerhalb von UTF-8 und nicht lesbare Elemente werden als Fehlerzeilen angezeigt; der Rest der Anfrage wird übertragen. Ist die Ursache behoben, versuchen Sie die Zeile erneut: Gad durchsucht das Element neu, bei einem Ordner samt Inhalt. Ein symbolischer Quelllink wird als Link kopiert, auch wenn er defekt ist; Gad durchläuft ihn nicht als Quellordner. Ebenso betrifft eine verschwundene oder ersetzte Quelle beim Fortsetzen oder erneuten Versuch nur ihre eigene Zeile.
 
 ## Elemente von Übertragungen ausschließen {#excluding-items-from-transfers}
 
@@ -376,7 +376,7 @@ Die Verarbeitung unterbricht die aktuelle Datei nicht oder entfernt eine Pause. 
 
 **Alles pausieren** hält die Warteschlange und die Änderungen an **Warteschlange fortsetzen** (Resume queue) ein. Vollständige Dateien halten ihren Status. Das Kontextmenü kann ausgewählte Anfragen oder Einträge einhalten oder wieder aufnehmen.
 
-Eine Pause wirkt an einem Checkpoint, anstatt einen aktiven Systemaufruf evtl. zu unterbrechen. Ein ausgewählter Fortsetzung entfernt die globale Pause, so dass die Auswahl erfolgen kann; Pausen, die zu anderen Anfragen gehören, bleiben in Kraft.
+Eine Pause wirkt an einem Checkpoint, anstatt einen aktiven Systemaufruf evtl. zu unterbrechen. Ist die gesamte Warteschlange angehalten, setzt das Fortsetzen im Kontextmenü **nur die ausgewählten Zeilen** fort: Alles andere wartet weiter. Eine mitten im Kopieren angehaltene Datei gibt ihren Platz frei und behält die bereits kopierten Bytes; bei einem entfernten Dienst ohne Fortsetzungspunkt beginnt sie von vorn. Für das Reaktivieren abgebrochener Zeilen gilt dieselbe Regel.
 
 Die Stornierung ist während einer Pause möglich. Ein explizit angefordertes undo kann auch laufen, während das gewöhnliche Kopieren global gepflastert ist. Die Pausensteuerung in Plasma und das Tablett-Menü bleiben synchron mit dem Hauptfenster.
 
@@ -404,7 +404,7 @@ Ein Konfliktpanel zeigt den Dateinamen, den auswählbaren Pfad, die Größe und 
 | **Beide behalten** | Halten Sie die vorhandene Datei und wählen Sie einen verfügbaren Kopiernamen für das neue Ergebnis. |
 | **Vorhandene Datei ersetzen** | Ersetzen Sie es, halten Sie das alte Ziel privat für undo. |
 
-Das Kontrollkästchen wendet die Entscheidung auf spätere Konflikte **in dieser Anfrage** an. Es setzt sich zurück, wenn Sie den angezeigten Konflikt ändern. Bei mehreren Konflikten verwenden Sie den Auswahlschalter, um zu entscheiden, welche zu inspizieren ist.
+Ein Konflikt hält die anderen Dateien nicht auf: Gad stellt die Zeile zurück, setzt die übrige Anfrage und die Warteschlange fort und wartet auf Ihre Antwort. Nur spätere Anfragen mit denselben Pfaden warten ebenfalls. Das Kontrollkästchen wendet die Entscheidung auf alle Konflikte **in dieser Anfrage** an, auf vorhandene und künftige. Es wird zurückgesetzt, wenn Sie den angezeigten Konflikt wechseln. Bei mehreren Konflikten wählen Sie über die Auswahlliste, welchen Sie prüfen; sie zeigt die ersten 200, der Titel zählt alle. Ein neuer Konflikt wechselt nicht unbemerkt das Element, über das Sie gerade entscheiden.
 
 **Datei in Liste anzeigen** ordnet die blockierte Zeile, einschließlich wenn ein Filter es versteckt. Eine Datei, die einen gewünschten Ordnerpfad einnimmt, oder eine unsichere Symbol-Link in diesem Pfad, kann einen Fehler anstelle eines automatischen Ordnerwechsels erzeugen.
 
@@ -504,7 +504,7 @@ MD5 überprüft die Konsistenz dieses Transferpfades. Es ist keine kryptographis
 
 **Eigenschaften überprüfen** vergleicht exponierte Eigentümer, Gruppe, Berechtigungsbits, POSIX ACLs und erweiterte Attribute. Es unterscheidet bekannte Unterschiede von nicht verfügbaren Kontrollen. Attributwerte sind nicht in gespeicherten Berichten enthalten; die Reportlisten Unterschiede und nicht verfügbare Überprüfungen.
 
-Ordinäre Kopien erhalten grundlegende Berechtigungen und Änderung Zeit, wo unterstützt; sie gewinnen nicht Backup-Klasse Besitzer, ACL, oder xattr Erhaltung einfach, weil diese Box aktiviert ist.
+Normale Kopien erhalten, soweit unterstützt, die grundlegenden Berechtigungen, die Änderungszeiten (auch von Ordnern) und Benutzerattribute wie Dolphin-Stichwörter, -Bewertungen und -Kommentare; Eigentümer, ACLs und Systemattribute werden auch bei aktivierter Option nicht übernommen.
 
 Für eine Kopie kann eine Eigenschaftsfehlanpassung das erfolgreich kopierte Ergebnis mit einer Warnung verlassen. Für eine Kopie-und-löschen Bewegung, eine gescheiterte Überprüfung vor der Veröffentlichung bewahrt das Original und das vorherige Ziel; eine gescheiterte Nach-Veröffentlichungsprüfung hält das Original und ein Journal für das erstellte Ergebnis. Ein schneller Umname hat das Objekt bereits verschoben, so dass eine spätere Warnung nicht behauptet, dass die Quelle noch existiert.
 
@@ -512,9 +512,9 @@ Die Option wird per neue Anfrage erinnert und erfasst. Berichte sind in den Deta
 
 ## Verfügbaren Speicherplatz prüfen {#checking-available-space}
 
-**Verfügbaren Speicherplatz prüfen** schätzt den Restspeicher, der durch analysierte Anfragen benötigt wird, einschließlich gelöschter und pauseder Kopien, die ein Volumen teilen.
+**Verfügbaren Speicherplatz prüfen** schätzt den Speicher, den eine Anfrage noch benötigt, zusammen mit den Anfragen davor und der bereits laufenden auf demselben Volume. Eine spätere Anfrage in der Warteschlange oder eine pausierte Zeile blockiert sie nicht: Sie wird geprüft, wenn sie an der Reihe ist.
 
-Alte Ziele und Uno-Backups belegen bereits Platz und werden nicht als freie Kapazität während des Austauschs behandelt. Erkannt zugewiesene Wiederaufnahme-Zeiträume werden nicht zweimal gezählt. Block-Zuordnungsrundung wird berücksichtigt. Ein bewährter schneller Umname benötigt keine zweite vollständige Kopie der Daten.
+Alte Ziele und Uno-Backups belegen bereits Platz und werden nicht als freie Kapazität während des Austauschs behandelt. Erkannt zugewiesene Wiederaufnahme-Zeiträume werden nicht zweimal gezählt. Block-Zuordnungsrundung wird berücksichtigt. Ein bewährter schneller Umname benötigt keine zweite vollständige Kopie der Daten. Bei einer Sparse-Datei auf einem lokalen Datenträger zählen nur die Bereiche, die Daten enthalten.
 
 **Wenn die Kapazität nicht geschätzt werden kann, warnt Gad und fährt fort** statt unbestimmt zu blockieren. Die Warnung kann nach Erfolg sichtbar bleiben. Dies ist eine Schätzung, nicht eine Speicherplatzreservierung: ein anderes Programm kann nachher Platz verbrauchen, und spätere Ergänzungen müssen separat berücksichtigt werden.
 
@@ -618,7 +618,7 @@ Für Diagnosen, protokollieren Sie die Über-Version, kopieren Sie gegen Bewegun
 
 ## Grenzen und bewährte Verfahren {#limits-and-good-practices}
 
-Gad verwaltet Transfers und Journal-basiertes undo; es stellt nicht das komplette Eigentum eines Backup-Systems, ACL, xattr, Hard-Link oder Sparse-Datei Garantien zur Verfügung. Ordinäre Kopien bewahren keine Hard-Link-Beziehungen oder Sparse-Zuweisung. Ein bewährter Umname behält das bestehende Objekt statt.
+Gad verwaltet Transfers und Journal-basiertes undo; es stellt nicht das komplette Eigentum eines Backup-Systems, ACL, xattr, Hard-Link oder Sparse-Datei Garantien zur Verfügung. Normale Kopien bewahren keine Hard-Link-Beziehungen. Leere Bereiche einer Sparse-Datei, etwa eines Festplattenabbilds, bleiben auf einem lokalen Datenträger unbelegt. Eine Kopie entfernt die Sonderrechte setuid und setgid eines Programms; beim Verschieben bleiben sie nur erhalten, wenn Eigentümer und Gruppe gleich bleiben. Ein bewährter Umname behält das bestehende Objekt statt.
 
 MD5 fügt unabhängige Content-Checks hinzu, ist jedoch nicht Schutz vor bewusst aufgebauten Kollisionen. Eine Gruppe von Dateikopien ist keine Atomtransaktion. Gleichzeitige Modifikationen durch andere Programme und das Synchronisationsverhalten von Dateisystemen sind noch wichtig.
 
@@ -646,7 +646,7 @@ Diese Option wird standardmäßig deaktiviert, gespeichert und für neue Anfrage
 
 Für **Strg+V**, Start **Konqueror mit Gad** aus dem Anwendungsmenü oder auslaufen `gad-konqueror`. Dieser Launcher lädt ein Plugin nur in Konqueror. Dateipasten gehen zu Gad Verwendung des Ordners der aktiven Ansicht; Einfügen von Text in die Adressleiste und Eingabefelder bleibt natives. **Umschalt+Einfügen** hält das Übliche KIO Paste. Unterstützte Remote-Ziele bleiben verfügbar.
 
-Das Plugin stellt auch den aktiven Ordner frei, **In den offenen Ordner mit Gad einfügen**, ohne sich auf Fenstertitel oder Stallauswahl zu verlassen. Standard Konqueror Die Integration von Ctrl+V wird mit Konqueror 26.08 (Qt 6) Wenn Konqueror wird installiert nachdem Gad, rerun `python3 scripts/install.py` um sein Plugin zu bauen.
+Das Plugin stellt auch den aktiven Ordner frei, **In den offenen Ordner mit Gad einfügen**, ohne sich auf Fenstertitel oder Stallauswahl zu verlassen. Standard Konqueror Die Integration von Ctrl+V wird mit Konqueror 26.08 (Qt 6) validiert. Das Plugin wird nur bei einer Installation aus dem Quellcode gebaut: Das `.deb`-Paket enthält es nicht, und die Einstellungen blenden dann seine Optionen aus. Wird Konqueror nach Gad installiert, führen Sie `python3 scripts/install.py` erneut aus, um das Plugin zu bauen.
 
 ### Dokumentation im Über-Dialog {#about-documentation}
 

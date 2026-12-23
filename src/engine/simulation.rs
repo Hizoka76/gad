@@ -163,6 +163,20 @@ impl Plan {
         if self.rows.len() >= 200_000 {
             return Err("Simulation contains too many items (maximum 200000)".into());
         }
+        if source.to_str().is_none() || target.to_str().is_none() {
+            // Même ligne en erreur que la copie réelle, avec un nom approché seulement affiché.
+            self.row(PreviewRow {
+                source: Path::new(&*source.to_string_lossy()),
+                destination: Path::new(&*target.to_string_lossy()),
+                parent,
+                kind: "file",
+                size: 0,
+                action: "error",
+                reason: "io",
+                detail: NAME_NOT_UTF8.into(),
+            });
+            return Ok(());
+        }
         let meta = match fs::symlink_metadata(source) {
             Ok(m) => m,
             Err(e) => {
@@ -511,22 +525,12 @@ impl Engine {
             let same = duplication::same_target(&source, &target);
             if same && plan.duplication && mode == "copy" {
                 let directory = meta.as_ref().is_ok_and(|m| m.is_dir());
-                let stem = if directory {
-                    name.to_string_lossy().into_owned()
+                let full = name.to_string_lossy();
+                // Même découpage que la duplication réelle, extensions composées comprises.
+                let (stem, extension) = if directory {
+                    (&*full, "")
                 } else {
-                    source
-                        .file_stem()
-                        .unwrap_or(name)
-                        .to_string_lossy()
-                        .into_owned()
-                };
-                let extension = if directory {
-                    String::new()
-                } else {
-                    source
-                        .extension()
-                        .map(|s| format!(".{}", s.to_string_lossy()))
-                        .unwrap_or_default()
+                    split_name(&full)
                 };
                 let mut found = None;
                 for number in 1..=100_000 {
@@ -590,7 +594,7 @@ impl Engine {
                 })
                 .collect::<Result<Vec<_>, _>>()?;
             fast = fast_move::reservations(&entries).is_some()
-                && fast_move::eligible(&entries, true, false);
+                && fast_move::eligible_for_job(&entries, true, false);
         }
         for row in &mut plan.rows {
             row["fast_move"] = json!(

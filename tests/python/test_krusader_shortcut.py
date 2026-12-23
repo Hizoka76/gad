@@ -50,6 +50,12 @@ class KrusaderShortcutTest(unittest.TestCase):
         self.assertIn('Ctrl+V; Alt+P',self.rc.read_text())
         self.assertIn('unrelated',self.rc.read_text())
 
+    def test_disable_does_not_recreate_a_removed_file(self):
+        self.enable();self.rc.unlink()
+        integration.configure(False,self.binary)
+        self.assertFalse(self.rc.exists())
+        self.assertNotIn('gad_paste',self.user.read_text())
+
     def test_user_changes_are_preserved(self):
         self.enable();self.rc.write_text(self.rc.read_text().replace('shortcut="Ctrl+V"','shortcut="Alt+G"'))
         integration.configure(False,self.binary)

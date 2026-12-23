@@ -61,6 +61,7 @@ entries[data_dir / "kio/servicemenus/gad-paste-current.desktop"] = f'''[Desktop 
 Type=Service
 MimeType=inode/directory;application/octet-stream;
 Actions=GadPasteCurrent;
+X-KDE-Protocols=file,ftp,sftp,smb,kdeconnect
 X-KDE-Priority=TopLevel
 
 [Desktop Action GadPasteCurrent]

@@ -1,6 +1,6 @@
 # Gad — Guide développeur
 
-Version documentée : **0.4.0**, protocole **35**, 12 novembre 2026.
+Version documentée : **0.5.0**, protocole **35**, 23 décembre 2026.
 
 Ce guide décrit le fonctionnement présent dans le dépôt. Il complète le [guide utilisateur](GUIDE_UTILISATEUR.md), le [guide de tests](../TESTING.md) et les instructions de compilation du [README](../README.md). Gad signifie **Gestionnaire Avancé de Duplication** ; son slogan est « Gad, il copie. »
 
@@ -171,11 +171,15 @@ Deux chemins restent distincts : le **libellé d’origine**, utile à l’utili
 
 `enqueue` valide d’abord la structure de la demande : sources non vides, options et métadonnées cohérentes. Il crée un identifiant monotone et une opération `scanning`, persiste cet état, puis lance la préparation en arrière-plan.
 
-La préparation vérifie la destination existante, normalise les chemins, refuse une copie dans elle-même et les cas interdits, analyse les arbres et identifie les ressources disque. Les répertoires précèdent leurs enfants ; l’ordre des enfants est déterministe. Les types spéciaux non pris en charge et les noms incompatibles avec le contrat UTF-8 produisent une erreur explicite. Un lien symbolique est décrit comme lien ; son contenu cible n’est pas parcouru comme un répertoire source.
+La préparation vérifie la destination existante, normalise les chemins, refuse une copie dans elle-même et les cas interdits, analyse les arbres et identifie les ressources disque. Les répertoires précèdent leurs enfants ; l’ordre des enfants est déterministe. Les types spéciaux non pris en charge, les éléments illisibles et les noms incompatibles avec le contrat UTF-8 deviennent des entrées `error` de nature `unscanned` : le reste de l’arbre continue et un nouvel essai les analyse de nouveau. Une racine absente ou un périphérique perdu fait toujours échouer toute la demande. Un lien symbolique est décrit comme lien ; son contenu cible n’est pas parcouru comme un répertoire source.
 
 **Aucun fichier du lot n’est copié avant la fin de sa validation/analyse.** Une erreur fait passer l’opération en erreur au lieu de laisser un groupe partiellement analysé démarrer.
 
 Le passage final à `waiting` vérifie encore que l’opération est présente, non annulée et que l’arrêt n’a pas été demandé. Une réponse tardive ne peut donc pas réactiver un lot annulé. Une demande de collage en arrière-plan peut lever une pause globale, mais une pause explicite donnée ensuite par l’utilisateur reste prioritaire grâce à une génération de pause.
+
+Sous pause globale, `pause_selection` avec `paused:false` et `retry_selection` ne lèvent pas `State.paused` : ils posent `resumed` sur le lot, ou sur les lignes et leurs dossiers parents. Toute commande de pause globale efface ces exceptions. Un travail suspendu rend son travailleur dès qu’une ligne reprise ou une restauration attend (`yield_wanted`) : la copie enregistre son point de reprise et garde son temporaire. Une étape courte déjà engagée, comme une publication, se termine. Après la restauration d’une partie d’un lot inachevé, celui-ci revient à `waiting` pour finir ses autres lignes.
+
+`src/engine/tests/chaos.rs` envoie des commandes aléatoires, avec ou sans arrêt brutal du processus, puis contrôle la file et chaque fichier. `GAD_CHAOS_SEEDS` et `GAD_CHAOS_FIRST` élargissent la recherche ou rejouent une graine.
 
 Les deux travailleurs de transfert sont joints à la fermeture. Les tâches de préparation ne sont pas toutes jointes de la même façon : leur annulation est logique et leurs résultats tardifs sont invalidés. Une opération système bloquée ne possède pas de garantie d’interruption immédiate.
 
@@ -233,7 +237,7 @@ La définition complète des champs sérialisés est dans les structures Rust. N
 | `device_waiting` | Lot ou entrée | Montage attendu, données conservées avant vérification et reprise |
 | `running` | Lot ou entrée | Traitement en cours |
 | `verifying` | Entrée | Relecture MD5 |
-| `conflict` | Entrée | Décision nécessaire |
+| `conflict` | Lot ou entrée | Décision nécessaire ; pour un lot, il ne reste que des entrées sans réponse et aucun travailleur n’est occupé |
 | `skipped` | Entrée | Fichier ignoré ; la source reste présente |
 | `done` | Lot ou entrée | Traitement terminé |
 | `error` | Lot ou entrée | Échec documenté |
@@ -321,7 +325,7 @@ Le temporaire vérifié est celui publié ensuite : ne pas vérifier un fichier 
 
 `properties.rs` capture les UID/GID, le mode `07777` et les attributs exposés par `llistxattr`/`lgetxattr`. Ces variantes examinent le chemin lui-même sans suivre le dernier lien symbolique. Une comparaison d’identité/ctime avant et après lecture refuse une vue incohérente. Une croissance d’attribut entre mesure et lecture permet trois essais au maximum ; chaque tampon est limité à 64 Kio, l’ensemble des valeurs à 8 Mio par capture. Les valeurs restent en mémoire, jamais dans le JSON. Les ACL POSIX sont comparées dans leurs attributs `system.posix_acl_access` et `system.posix_acl_default`.
 
-`Entry.properties` contient `status` (`ok`, `different`, `unavailable`), `differences` et `unavailable`. Une différence connue et un contrôle incomplet peuvent coexister ; `ok` exige l’absence des deux. Les attributs inaccessibles ne sont pas assimilés à des attributs absents. Le compte ne peut toutefois pas vérifier ceux que le système omet complètement de la liste. Les dates sont exclues du périmètre.
+`Entry.properties` contient `status` (`ok`, `different`, `unavailable`), `differences` et `unavailable`. Une différence connue et un contrôle incomplet peuvent coexister ; `ok` exige l’absence des deux. Les attributs inaccessibles ne sont pas assimilés à des attributs absents. Le compte ne peut toutefois pas vérifier ceux que le système omet complètement de la liste. Les dates sont exclues du périmètre. À la copie, seuls les attributs `user.*` sont reproduits, au mieux ; les dates des dossiers sont appliquées une fois leur contenu terminé et notées dans `Record.folder_date` pour que la restauration les reconnaisse.
 
 La copie classique capture la source, vérifie le temporaire après application des propriétés ordinaires, puis le résultat publié. Les différences n’invalident pas une copie réussie. Pour un déplacement classique, un écart avant publication conserve le temporaire seulement jusqu’au nettoyage RAII, sans remplacer l’ancienne destination ni retirer la source. Un écart après publication conserve l’original et laisse un journal de remise en état pour la copie créée. Les dossiers sont contrôlés après création ou réutilisation ; leur échec conserve les dossiers source lors du traitement final.
 
@@ -331,9 +335,9 @@ Qt affiche un résumé sur l’entrée et un compteur d’avertissements sur le 
 
 ### Conflits
 
-Les actions sont `skip`, `rename`, `replace`, ou attente de décision. « Appliquer aux suivants » modifie la politique du lot concerné. La résolution vérifie l’indice du conflit courant ; une réponse tardive à un ancien conflit ne doit pas changer la politique du suivant.
+Les actions sont `skip`, `rename`, `replace`, ou attente de décision. « Appliquer à tous » règle les conflits en attente du lot et modifie sa politique. La résolution vérifie l’indice du conflit courant ; une réponse tardive à un ancien conflit ne doit pas changer la politique du suivant.
 
-Le renommage cherche un nom disponible et traite explicitement les erreurs de longueur ou de création. Ignorer préserve la source, y compris pour un déplacement. Un seul conflit est actif par lot puisque ses entrées sont traitées séquentiellement.
+Le renommage cherche un nom disponible et traite explicitement les erreurs de longueur ou de création. Ignorer préserve la source, y compris pour un déplacement. Une entrée sans réponse est mise de côté (`EntryOutcome::Undecided`) et le travailleur poursuit : plusieurs conflits peuvent attendre dans un même lot. Les réponses restent en mémoire dans `Job.resolutions` jusqu’à la fin de leur ligne. `row_queue::Undecided` retient seulement les lots suivants qui partagent un chemin avec une entrée sans réponse.
 
 Le module `engine/reconnect.rs` capture `Job.connections` après analyse : points de montage, périphérique, inode d’ancrage, nœud bloc sysfs éventuel, nature distante et UUID udev disponible. Ces données sont persistées. Les sondes sont effectuées hors verrou et périodiquement pendant le flux, les limites de débit et une pause d’un fichier actif. Les erreurs réseau/FUSE transitoires sont distinguées des erreurs d’espace ou de permission.
 
@@ -353,9 +357,13 @@ La relecture conserve le JSON exact des lots modifiés, applique les deltas, pui
 
 Le WAL écrit désormais `format: 2`, `jobs: null`, `full_jobs` et `patches`. Chaque delta remplace un intervalle d’octets UTF-8 dans le JSON exact du lot ; il contient son identifiant, les empreintes MD5 de base et de résultat, `offset`, `remove` et `insert`. Ces empreintes détectent les corruptions accidentelles, sans authentification cryptographique. Le lecteur vérifie la base, les limites, les frontières UTF-8, le JSON résultant et l’identité. Ne jamais réencoder les objets complets entre leur lecture et l’application des deltas. Le cache contient au maximum 16 Mio de texte JSON, avec 8 Mio par lot. Les lots trop gros et les modifications trop larges sont écrits intégralement. Le cache n’avance qu’après fsync réussi et est vidé à chaque compaction : la prochaine base est toujours réécrite en entier. Les anciens WAL restent lisibles. Les anciens lecteurs refusent les enregistrements v2 grâce à `jobs: null` ; quitter normalement la nouvelle version produit un instantané complet et vide le WAL avant un éventuel retour à une ancienne version.
 
-`engine/journal.rs` conserve un instantané atomique `state.json` et ajoute les seuls lots modifiés dans `state.json.wal`. Chaque ligne contient une séquence, les réglages persistants, l’ordre des identifiants, les lots modifiés et une somme MD5 détectant les corruptions accidentelles. Cette somme ne constitue pas une authentification. Le WAL est synchronisé avant de rendre la main : aucune frontière de durabilité n’est supprimée. Le verrou de rédaction précède le verrou d’état.
+Pendant un transfert, les enregistrements utilisent `format: 3` et ajoutent `entry_patches` : l’identifiant du lot, son état, son `execution_order`, son `rate_limit` et les seules lignes modifiées, sous la forme `[indice, ligne]`. Le coût d’une étape ne dépend donc plus du nombre de fichiers du lot. Les lecteurs limités au format 2 refusent ces enregistrements. La compaction attend au moins 64 enregistrements **et** un WAL aussi gros que l’instantané, ou 64 Mio. L’enregistrement est préparé sous le verrou `state`, puis écrit et synchronisé sans lui. `save_deferred` écrit sans fsync les seules étapes qui n’autorisent ni suppression ni remplacement ; le `save` suivant les rend durables. Après un arrêt brutal, une copie simple déjà publiée et reconnue par son empreinte est considérée comme terminée. Chaque enregistrement rappelle dans `synced` la longueur du journal déjà durable avant lui. Une coupure de courant laisse des octets nuls à la place des enregistrements différés perdus : le chargement ignore cette fin, sauf si un enregistrement intact postérieur atteste que la zone était durable. Toute autre corruption bloque le chargement. Après un `fsync` refusé, la sauvegarde suivante écrit un instantané complet.
 
-La première sauvegarde, le démarrage, la fermeture normale et la compaction publient un instantané complet par temporaire privé, synchronisation, renommage et synchronisation du dossier. La compaction intervient à la sauvegarde suivante après 64 enregistrements ou 64 Mio de WAL. L’instantané contient `_gad_journal_seq` ; il devient durable avant la remise à zéro du WAL. Après un arrêt entre ces deux étapes, le chargement ignore les séquences déjà intégrées. Une dernière ligne incomplète est ignorée ; une ligne complète corrompue ou une rupture de séquence bloque le chargement en conservant les fichiers. Les anciens instantanés sans WAL restent lisibles.
+Qt demande `entry_updates: true` avec `entry_deltas: true` : `job_patches` contient alors les lignes modifiées complètes, et la fenêtre ne redessine que ces lignes et leurs dossiers. Un client qui n’envoie pas ce champ reçoit toujours le lot complet.
+
+`engine/journal.rs` conserve un instantané atomique `state.json` et ajoute les seuls lots modifiés dans `state.json.wal`. Chaque ligne contient une séquence, les réglages persistants, l’ordre des identifiants, les lots modifiés et une somme MD5 détectant les corruptions accidentelles. Cette somme ne constitue pas une authentification. Le WAL est synchronisé avant toute suppression ou tout remplacement de fichier. Le verrou de rédaction précède le verrou d’état.
+
+La première sauvegarde, le démarrage, la fermeture normale et la compaction publient un instantané complet par temporaire privé, synchronisation, renommage et synchronisation du dossier. L’instantané contient `_gad_journal_seq` ; il devient durable avant la remise à zéro du WAL. Après un arrêt entre ces deux étapes, le chargement ignore les séquences déjà intégrées. Une dernière ligne incomplète est ignorée ; une ligne complète corrompue ou une rupture de séquence bloque le chargement en conservant les fichiers. Les anciens instantanés sans WAL restent lisibles.
 
 Pendant l’exécution, **l’état durable est l’ensemble `state.json` + `state.json.wal`**. Arrêter Gad avant d’en faire une copie cohérente ; conserver aussi les sauvegardes `.gad-undo-*` concernées. Le lecteur `scripts/journal_reader.py` reconstruit cet état pour les tests d’interruption et les diagnostics.
 
@@ -450,7 +458,7 @@ Avec une zone de notification, fermer la fenêtre la masque. Quitter réellement
 
 `verify_space` est une option globale, mémorisée par Qt et capturée dans chaque lot, avec une surcharge JSON possible à la soumission. Sa valeur par défaut est fausse. Le protocole 14 expose cette option et le champ persistant `Job.space_warning` ; les journaux sans ces champs restent lisibles.
 
-`space.rs` capture les lots actifs/en attente hors annulation et restauration, puis calcule leur besoin par périphérique (`st_dev`). Les renommages rapides prouvés et entrées terminées, ignorées, annulées ou masquées sont exclus. Le calcul arrondit les fichiers aux blocs du volume et additionne en `u128`. Les blocs déjà alloués à un temporaire ne sont déduits que si son empreinte lui appartient encore et s’il est sur le volume de destination. Les anciennes destinations ne sont jamais soustraites : leurs blocs et ceux des sauvegardes sont déjà exclus de l’espace libre.
+`space.rs` capture le lot qui démarre, les lignes placées avant lui dans la file et le lot déjà en écriture, puis calcule leur besoin par périphérique (`st_dev`). Les lignes suivantes, en pause ou en conflit ne comptent pas : leur lot est contrôlé de nouveau à sa réservation. Les renommages rapides prouvés et entrées terminées, ignorées, annulées ou masquées sont exclus. Le calcul arrondit les fichiers aux blocs du volume et additionne en `u128`. Les blocs déjà alloués à un temporaire ne sont déduits que si son empreinte lui appartient encore et s’il est sur le volume de destination. Pour un fichier creux d’au moins 1 Mio vers un volume local, seules les zones de données sont comptées (`SEEK_DATA`/`SEEK_HOLE`). Les anciennes destinations ne sont jamais soustraites : leurs blocs et ceux des sauvegardes sont déjà exclus de l’espace libre.
 
 `native/storage.cpp` appelle `statvfs` et utilise `f_bavail`, avec contrôle du produit, sans reproduire son ABI en Rust. La recherche utilise le premier parent existant et ignore le lien final. Les consultations sont mutualisées par dossier pendant l’estimation et les accès disque restent hors du verrou moteur. Le travailleur contrôle la file avant toute création, puis recontrôle le fichier après résolution du conflit et juste avant allocation.
 
@@ -587,7 +595,7 @@ Le `.qm` compilé est versionné et embarqué par `gad.qrc` : aucune installatio
 
 Pour les widgets persistants, `I18n::localized(widget, "text", []{return GAD_TR("About");})` ou `I18n::bindProperty` lie explicitement une propriété au texte source. `I18n::onChange` prend en charge les présentations calculées : en-têtes, listes, rapports et rafraîchissement des transferts. Le registre utilise QPointer, supprime les liaisons des objets détruits et remplace les liaisons d’une même propriété. Les rappels sont parcourus sur un instantané après l’installation des traducteurs. Aucun remplacement global de chaînes affichées n’est effectué.
 
-Le cache des lignes inclut la langue : même une réponse `poll` inchangée réactualise les textes sans reconstruire les items. Le bilan conserve son instantané chargé, ses lignes et sa sélection. Le conflit conserve son choix « appliquer aux prochains » quand seule la langue change. Les dates et nombres sont reformattés, les valeurs numériques restent identiques. Les messages déjà archivés par Plasma gardent leur langue d’origine ; le suivi encore actif est actualisé au prochain rafraîchissement.
+Le cache des lignes inclut la langue : même une réponse `poll` inchangée réactualise les textes sans reconstruire les items. Le bilan conserve son instantané chargé, ses lignes et sa sélection. Le conflit conserve son choix « appliquer à tous » quand seule la langue change. Les dates et nombres sont reformattés, les valeurs numériques restent identiques. Les messages déjà archivés par Plasma gardent leur langue d’origine ; le suivi encore actif est actualisé au prochain rafraîchissement.
 
 Après ajout de textes, lancer `make translations` pour synchroniser le catalogue, traduire les nouvelles entrées dans Qt Linguist, puis relancer cette commande pour produire le `.qm` et son empreinte. `lrelease6` (ou `lrelease`) est requis pour cette opération. `make translations-check` vérifie les textes manquants, paramètres `%1`, liens et empreintes sans outils externes. Les tests Python effectuent aussi ces contrôles ; les tests Qt chargent le vrai catalogue embarqué et vérifient que les chemins et exports JSON restent intacts.
 
@@ -603,9 +611,9 @@ python3 scripts/check_docs.py
 
 Les guides sont disponibles en français, anglais américain, espagnol, portugais, allemand et japonais. Les éditions anglaises : [utilisateur](USER_GUIDE.en-US.md) et [développeur](DEVELOPER_GUIDE.en-US.md). Le README racine est volontairement court et renvoie vers ces références. `scripts/doc_catalog.py` associe explicitement source, langue, public et sorties ; les couvertures et la navigation ne dépendent pas d’un nom français de fichier. Les liens et fragments, les 120 captures réparties dans six langues et les 36 exports sont contrôlés. Les schémas ont des versions traduites.
 
-Les tests Python sans dépendance de rendu couvrent langue, navigation, papier, liens, titres, légendes, images embarquées et lancement des exports. Les éditions comprennent un démarrage rapide et les guides utilisateur/développeur dans six langues, avec 20 captures claires par langue. Le rendu réel demande séparément Markdown, Graphviz. Mettre à jour les six langues lors d’un changement fonctionnel.
+Les tests Python sans dépendance de rendu couvrent langue, navigation, papier, liens, titres, légendes, images embarquées et lancement des exports. Les éditions comprennent un démarrage rapide et les guides utilisateur/développeur dans six langues, avec 23 captures claires par langue. Le rendu réel demande séparément Markdown, Graphviz. Mettre à jour les six langues lors d’un changement fonctionnel.
 
-Le manifeste `docs/images/captures.json` décrit tailles, version et empreintes des captures. Les sources Graphviz de l’architecture et du cycle se trouvent dans `docs/tools/`. Le [sommaire documentaire](README.md) donne les dépendances d’export.
+Dans chaque langue, le manifeste `docs/images/<langue>/captures.json` décrit tailles, version et empreintes des captures. Les sources Graphviz de l’architecture et du cycle se trouvent dans `docs/tools/`. Le [sommaire documentaire](README.md) donne les dépendances d’export.
 
 ## Limites a garder explicites
 

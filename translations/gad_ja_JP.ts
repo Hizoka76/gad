@@ -17,14 +17,14 @@ Queue paused</source>
 キューが一時停止されました</translation>
     </message>
     <message>
-      <location filename="../native/window_conflicts.cpp" line="17" />
+      <location filename="../native/window_conflicts.cpp" line="22" />
       <source>
 Modified: </source>
       <translation>
 変更: </translation>
     </message>
     <message>
-      <location filename="../native/clipboard.h" line="126" />
+      <location filename="../native/clipboard.h" line="129" />
       <source>
 If files are visible in the KDE clipboard, check that wl-paste (the wl-clipboard package) is installed.</source>
       <translation>
@@ -46,9 +46,9 @@ Check the connection and whether the kio-fuse package is installed.</source>
     </message>
     <message>
       <location filename="../native/window_profiles.cpp" line="104" />
-      <location filename="../native/window_commands.cpp" line="467" />
-      <location filename="../native/window.cpp" line="239" />
-      <location filename="../native/window.cpp" line="222" />
+      <location filename="../native/window_commands.cpp" line="477" />
+      <location filename="../native/window.cpp" line="224" />
+      <location filename="../native/window.cpp" line="207" />
       <source> MiB/s</source>
       <translation> MiB/s</translation>
     </message>
@@ -88,7 +88,7 @@ Check the connection and whether the kio-fuse package is installed.</source>
       <translation> · MD5</translation>
     </message>
     <message>
-      <location filename="../native/transfer_metrics.h" line="132" />
+      <location filename="../native/transfer_metrics.h" line="134" />
       <source> · MD5 time not yet estimated</source>
       <translation> · MD5 時間はまだ推定されていません</translation>
     </message>
@@ -103,7 +103,7 @@ Check the connection and whether the kio-fuse package is installed.</source>
       <translation> · MD5 検証</translation>
     </message>
     <message>
-      <location filename="../native/transfer_metrics.h" line="132" />
+      <location filename="../native/transfer_metrics.h" line="134" />
       <source> · copy time remaining ≈ </source>
       <translation> · コピー残り時間 ≈ </translation>
     </message>
@@ -113,17 +113,17 @@ Check the connection and whether the kio-fuse package is installed.</source>
       <translation> · 制限 %1 MiB/s</translation>
     </message>
     <message>
-      <location filename="../native/transfer_metrics.h" line="129" />
+      <location filename="../native/transfer_metrics.h" line="131" />
       <source> · remaining ≈ </source>
       <translation> · 残り ≈ </translation>
     </message>
     <message>
-      <location filename="../native/transfer_metrics.h" line="125" />
+      <location filename="../native/transfer_metrics.h" line="127" />
       <source> · total time unknown · some files paused</source>
       <translation> · 合計時間は不明 · 一部のファイルは一時停止しています</translation>
     </message>
     <message>
-      <location filename="../native/transfer_metrics.h" line="133" />
+      <location filename="../native/transfer_metrics.h" line="135" />
       <source> · total remaining time not yet estimated</source>
       <translation> · 合計残り時間はまだ見積もられていません</translation>
     </message>
@@ -138,12 +138,12 @@ Check the connection and whether the kio-fuse package is installed.</source>
       <translation>%1 / %2 処理済み</translation>
     </message>
     <message>
-      <location filename="../native/window.cpp" line="284" />
+      <location filename="../native/window.cpp" line="269" />
       <source>%1 older operation(s) have no journal and cannot be restored. Other operations will be restored.</source>
       <translation>%1 の古い操作にはジャーナルがないため、復元できません。他の操作は復元されます。</translation>
     </message>
     <message>
-      <location filename="../native/window_conflicts.cpp" line="61" />
+      <location filename="../native/window_conflicts.cpp" line="97" />
       <source>%1 filename conflicts to resolve</source>
       <translation>%1 ファイル名の競合を解決する必要があります</translation>
     </message>
@@ -153,12 +153,12 @@ Check the connection and whether the kio-fuse package is installed.</source>
       <translation>%1 エラー · %2 再試行可能な項目。再試行すると、完了したファイルが保持され、グローバルな一時停止が尊重されます。</translation>
     </message>
     <message>
-      <location filename="../native/transfer_metrics.h" line="107" />
+      <location filename="../native/transfer_metrics.h" line="109" />
       <source>%1 h %2 min</source>
       <translation>%1 時間 %2 分</translation>
     </message>
     <message>
-      <location filename="../native/transfer_metrics.h" line="108" />
+      <location filename="../native/transfer_metrics.h" line="110" />
       <source>%1 d %2 h</source>
       <translation>%1 日 %2 時間</translation>
     </message>
@@ -168,7 +168,7 @@ Check the connection and whether the kio-fuse package is installed.</source>
       <translation>%1 バッチが失敗しました。</translation>
     </message>
     <message>
-      <location filename="../native/transfer_metrics.h" line="106" />
+      <location filename="../native/transfer_metrics.h" line="108" />
       <source>%1 min %2 s</source>
       <translation>%1 分 %2 秒</translation>
     </message>
@@ -178,12 +178,12 @@ Check the connection and whether the kio-fuse package is installed.</source>
       <translation>%1 操作 · %2 キューに登録 · %3 アクティブ · %4 OK · %5 エラー — %6 / %7%8</translation>
     </message>
     <message>
-      <location filename="../native/transfer_metrics.h" line="105" />
+      <location filename="../native/transfer_metrics.h" line="107" />
       <source>%1 s</source>
       <translation>%1 秒</translation>
     </message>
     <message>
-      <location filename="../native/window_rows.cpp" line="104" />
+      <location filename="../native/window_rows.cpp" line="105" />
       <source>%1 item(s) already queued: not added</source>
       <translation>%1 アイテムはすでにキューに入れられています: 追加されていません</translation>
     </message>
@@ -193,17 +193,17 @@ Check the connection and whether the kio-fuse package is installed.</source>
       <translation>%1/%2 バッチが完了しました · %3/%4 ファイル</translation>
     </message>
     <message>
-      <location filename="../native/transfer_metrics.h" line="123" />
+      <location filename="../native/transfer_metrics.h" line="125" />
       <source>0 bytes/s · remaining time unknown</source>
       <translation>0バイト/秒・残り時間不明</translation>
     </message>
     <message>
-      <location filename="../native/window.cpp" line="648" />
+      <location filename="../native/window.cpp" line="640" />
       <source>&lt;h2&gt;Gad&lt;/h2&gt;&lt;p&gt;&lt;b&gt;G&lt;/b&gt;estionnaire &lt;b&gt;A&lt;/b&gt;vancé de &lt;b&gt;D&lt;/b&gt;uplication&lt;br&gt;Advanced Duplication Manager&lt;/p&gt;&lt;p&gt;Gad, il copie. (Gad copies.)&lt;/p&gt;</source>
       <translation>&lt;h2&gt;Gad&lt;/h2&gt;&lt;p&gt;&lt;b&gt;G&lt;/b&gt;estionnaire &lt;b&gt;A&lt;/b&gt;vancé de &lt;b&gt;D&lt;/b&gt;uplication&lt;br&gt;高機能ファイル複製マネージャー&lt;/p&gt;&lt;p&gt;Gad, il copie.（Gad がコピーします。）&lt;/p&gt;</translation>
     </message>
     <message>
-      <location filename="../native/window_commands.cpp" line="162" />
+      <location filename="../native/window_commands.cpp" line="172" />
       <source>Accessing remote files… %1 batch(es) being prepared</source>
       <translation>リモート ファイルにアクセスしています… %1 バッチを準備中です</translation>
     </message>
@@ -213,7 +213,7 @@ Check the connection and whether the kio-fuse package is installed.</source>
       <translation>リフレッシュ</translation>
     </message>
     <message>
-      <location filename="../native/window.cpp" line="509" />
+      <location filename="../native/window.cpp" line="498" />
       <source>Show Gad</source>
       <translation>Gad を表示</translation>
     </message>
@@ -233,32 +233,32 @@ Check the connection and whether the kio-fuse package is installed.</source>
       <translation>スキャン中… · キューが一時停止されました</translation>
     </message>
     <message>
-      <location filename="../native/window_rows.cpp" line="305" />
+      <location filename="../native/window_rows.cpp" line="330" />
       <source>Older operation · restoration unavailable</source>
       <translation>古い操作・復元不可</translation>
     </message>
     <message>
-      <location filename="../native/window.cpp" line="267" />
+      <location filename="../native/window.cpp" line="252" />
       <source>Cancellation</source>
       <translation>キャンセル</translation>
     </message>
     <message>
-      <location filename="../native/window.cpp" line="345" />
+      <location filename="../native/window.cpp" line="330" />
       <source>Cancel and restore</source>
       <translation>キャンセルして復元する</translation>
     </message>
     <message>
-      <location filename="../native/window.cpp" line="288" />
+      <location filename="../native/window.cpp" line="273" />
       <source>Cancel selected operations</source>
       <translation>選択した操作をキャンセルします</translation>
     </message>
     <message>
-      <location filename="../native/window.cpp" line="344" />
+      <location filename="../native/window.cpp" line="329" />
       <source>Cancel and keep completed files</source>
       <translation>完了したファイルをキャンセルして保持する</translation>
     </message>
     <message>
-      <location filename="../native/window.cpp" line="289" />
+      <location filename="../native/window.cpp" line="274" />
       <source>Cancel, delete, and move back</source>
       <translation>キャンセル、削除、および元に戻る</translation>
     </message>
@@ -269,24 +269,24 @@ Check the connection and whether the kio-fuse package is installed.</source>
       <translation>キャンセル済み</translation>
     </message>
     <message>
-      <location filename="../native/window.cpp" line="349" />
+      <location filename="../native/window.cpp" line="334" />
       <source>Applies a limit to all rows in the selected requests.
 The global limit still applies.</source>
       <translation>選択したリクエストのすべての行に制限を適用します。
 グローバル制限は引き続き適用されます。</translation>
     </message>
     <message>
-      <location filename="../native/window_conflicts.cpp" line="34" />
-      <source>Apply this choice to future conflicts in batch #%1</source>
-      <translation>この選択をバッチ #%1 の今後の競合に適用します</translation>
+      <location filename="../native/window_conflicts.cpp" line="67" />
+      <source>Apply this choice to all conflicts in batch #%1</source>
+      <translation>この選択をバッチ #%1 のすべての競合に適用</translation>
     </message>
     <message>
-      <location filename="../native/window.cpp" line="272" />
+      <location filename="../native/window.cpp" line="257" />
       <source>Stops active and queued copies and moves, keeping files already transferred.</source>
       <translation>アクティブなコピーとキューに登録されたコピーを停止し、転送済みのファイルを保持したまま移動します。</translation>
     </message>
     <message>
-      <location filename="../native/window.cpp" line="290" />
+      <location filename="../native/window.cpp" line="275" />
       <source>Stops selected operations, deletes their copies, and moves files back to their source.
 Also restores replaced files.
 Files changed since the transfer are kept with an explicit error.</source>
@@ -295,7 +295,7 @@ Files changed since the transfer are kept with an explicit error.</source>
 転送後に変更されたファイルは、明示的なエラーとともに保持されます。</translation>
     </message>
     <message>
-      <location filename="../native/window.cpp" line="280" />
+      <location filename="../native/window.cpp" line="265" />
       <source>Stops all operations and restores copies, moves, and replacements still in history, from newest to oldest.</source>
       <translation>すべての操作を停止し、履歴に残っているコピー、移動、置換を最新のものから古いものまで復元します。</translation>
     </message>
@@ -310,7 +310,7 @@ Files changed since the transfer are kept with an explicit error.</source>
       <translation>アクティブな Dolphin ウィンドウがありません。 Dolphin の宛先フォルダーから貼り付けを開始します。</translation>
     </message>
     <message>
-      <location filename="../native/window.cpp" line="121" />
+      <location filename="../native/window.cpp" line="116" />
       <source>Before each batch, estimates the space needed for queued files on each volume.
 Previous destinations remain accounted for so they can be restored.
 Prevents starting if space is insufficient.
@@ -323,7 +323,7 @@ Existing batches keep their settings.</source>
 既存のバッチは設定を保持します。</translation>
     </message>
     <message>
-      <location filename="../native/window.cpp" line="458" />
+      <location filename="../native/window.cpp" line="445" />
       <source>Error report…</source>
       <translation>エラー報告…</translation>
     </message>
@@ -333,7 +333,7 @@ Existing batches keep their settings.</source>
       <translation>ローカル パスまたは sftp://、ftp://、smb://、kdeconnect:// アドレス</translation>
     </message>
     <message>
-      <location filename="../native/window.cpp" line="112" />
+      <location filename="../native/window.cpp" line="110" />
       <source>Compares visible owner, group, permissions, ACLs, and extended attributes.
 Reports differences or incomplete checks.
 Copies are kept with a warning; a regular move keeps the source if verification fails.
@@ -344,20 +344,20 @@ Does not replicate these properties.</source>
 これらのプロパティは複製されません。</translation>
     </message>
     <message>
-      <location filename="../native/window.cpp" line="131" />
+      <location filename="../native/window.cpp" line="122" />
       <source>Keeps operations between sessions.
 Replaced files are retained for restoration; clearing history removes this possibility.</source>
       <translation>セッション間で操作を保持します。
 置換されたファイルは復元のために保持されます。履歴をクリアすると、この可能性がなくなります。</translation>
     </message>
     <message>
-      <location filename="../native/window.cpp" line="440" />
+      <location filename="../native/window.cpp" line="427" />
       <source>Keep existing file</source>
       <translation>既存のファイルを保持する</translation>
     </message>
     <message>
       <location filename="../native/window_profiles.cpp" line="109" />
-      <location filename="../native/window.cpp" line="129" />
+      <location filename="../native/window.cpp" line="120" />
       <source>Keep history</source>
       <translation>履歴を保存</translation>
     </message>
@@ -367,39 +367,39 @@ Replaced files are retained for restoration; clearing history removes this possi
       <translation>空の宛先コンテキスト</translation>
     </message>
     <message>
-      <location filename="../native/window_rows.cpp" line="387" />
+      <location filename="../native/window_rows.cpp" line="417" />
       <source>Checking the source and previously written bytes before resuming</source>
       <translation>再開する前にソースと以前に書き込まれたバイトを確認する</translation>
     </message>
     <message>
-      <location filename="../native/window_rows.cpp" line="366" />
+      <location filename="../native/window_rows.cpp" line="396" />
       <source>Checking resume data…</source>
       <translation>再開データを確認中…</translation>
     </message>
     <message>
-      <location filename="../native/transfer_metrics.h" line="116" />
+      <location filename="../native/transfer_metrics.h" line="118" />
       <source>Checking resume data… · estimating remaining time</source>
       <translation>再開データを確認中… · 残り時間を推定しています</translation>
     </message>
     <message>
-      <location filename="../native/window_rows.cpp" line="397" />
+      <location filename="../native/window_rows.cpp" line="427" />
       <source>Property check incomplete</source>
       <translation>プロパティチェックが不完全</translation>
     </message>
     <message>
-      <location filename="../native/window_errors.cpp" line="95" />
+      <location filename="../native/window_errors.cpp" line="98" />
       <location filename="../native/window_errors.cpp" line="54" />
       <location filename="../native/error_report.h" line="32" />
       <source>Copy</source>
       <translation>コピー</translation>
     </message>
     <message>
-      <location filename="../native/transfer_metrics.h" line="122" />
+      <location filename="../native/transfer_metrics.h" line="124" />
       <source>Copy: </source>
       <translation>コピー: </translation>
     </message>
     <message>
-      <location filename="../native/window.cpp" line="141" />
+      <location filename="../native/window.cpp" line="129" />
       <source>Creates durable checkpoints and resumes new batches after a crash or restart.
 Deliberately canceled operations are never restarted.
 Existing batches keep their settings.</source>
@@ -408,12 +408,12 @@ Existing batches keep their settings.</source>
 既存のバッチは設定を保持します。</translation>
     </message>
     <message>
-      <location filename="../native/window.cpp" line="443" />
-      <source>Creates a copy using an available name, such as “file (copy 1).ext”.</source>
-      <translation>「file (copy 1).ext」などの使用可能な名前を使用してコピーを作成します。</translation>
+      <location filename="../native/window.cpp" line="430" />
+      <source>Creates a copy using an available name, such as “file (1).ext”.</source>
+      <translation>「file (1).ext」などの使用可能な名前を使用してコピーを作成します。</translation>
     </message>
     <message>
-      <location filename="../native/window_errors.cpp" line="90" />
+      <location filename="../native/window_errors.cpp" line="93" />
       <location filename="../native/window_errors.cpp" line="23" />
       <location filename="../native/window_diagnostics.cpp" line="14" />
       <location filename="../native/transfer_diagnostics.h" line="35" />
@@ -439,19 +439,19 @@ Error: %6
       <translation>リクエスト #%1 · %2%3</translation>
     </message>
     <message>
-      <location filename="../native/window.cpp" line="704" />
+      <location filename="../native/window.cpp" line="697" />
       <source>Transfers are still queued or running. Let them finish or cancel the operations before quitting.</source>
       <translation>転送はまだキューに入れられているか、実行中です。終了する前に、操作を終了またはキャンセルしてもらいます。</translation>
     </message>
     <message>
-      <location filename="../native/window.cpp" line="335" />
+      <location filename="../native/window.cpp" line="320" />
       <source>Move down</source>
       <translation>下に移動</translation>
     </message>
     <message>
-      <location filename="../native/window_errors.cpp" line="90" />
+      <location filename="../native/window_errors.cpp" line="93" />
       <location filename="../native/window_errors.cpp" line="23" />
-      <location filename="../native/window.cpp" line="308" />
+      <location filename="../native/window.cpp" line="293" />
       <location filename="../native/window.cpp" line="34" />
       <location filename="../native/transfer_tree.h" line="103" />
       <source>Destination</source>
@@ -463,7 +463,7 @@ Error: %6
       <translation>コピー先</translation>
     </message>
     <message>
-      <location filename="../native/window_rows.cpp" line="314" />
+      <location filename="../native/window_rows.cpp" line="339" />
       <source>Remote destination · permissions and dates set by the service · automatic resume unavailable</source>
       <translation>リモート接続先 · サービスによって設定された権限と日付 · 自動再開は利用不可</translation>
     </message>
@@ -480,8 +480,8 @@ Error: %6
 </translation>
     </message>
     <message>
-      <location filename="../native/window_rows.cpp" line="372" />
-      <location filename="../native/window_conflicts.cpp" line="15" />
+      <location filename="../native/window_rows.cpp" line="402" />
+      <location filename="../native/window_conflicts.cpp" line="20" />
       <location filename="../native/error_report.h" line="33" />
       <source>Folder</source>
       <translation>フォルダ</translation>
@@ -492,7 +492,7 @@ Error: %6
       <translation>保存先フォルダー</translation>
     </message>
     <message>
-      <location filename="../native/window_rows.cpp" line="383" />
+      <location filename="../native/window_rows.cpp" line="413" />
       <source>Folder moved by renaming</source>
       <translation>名前変更によりフォルダが移動されました</translation>
     </message>
@@ -503,12 +503,12 @@ Error: %6
     </message>
     <message>
       <location filename="../native/window_profiles.cpp" line="106" />
-      <location filename="../native/window.cpp" line="233" />
+      <location filename="../native/window.cpp" line="218" />
       <source>Global speed limit:</source>
       <translation>全体の転送速度制限:</translation>
     </message>
     <message>
-      <location filename="../native/window.cpp" line="248" />
+      <location filename="../native/window.cpp" line="233" />
       <source>Speeds measured over the last five seconds of activity.
 Remaining time covers the whole request; if MD5 speed is unknown, only copy time is estimated.
 Times are approximate.</source>
@@ -517,7 +517,7 @@ Times are approximate.</source>
 時間はおおよその時間です。</translation>
     </message>
     <message>
-      <location filename="../native/window.cpp" line="436" />
+      <location filename="../native/window.cpp" line="423" />
       <source>Already at destination</source>
       <translation>すでに目的地に到着しています</translation>
     </message>
@@ -527,34 +527,34 @@ Times are approximate.</source>
       <translation>Dolphin の読み取りがタイムアウトしました</translation>
     </message>
     <message>
-      <location filename="../native/window_errors.cpp" line="95" />
+      <location filename="../native/window_errors.cpp" line="98" />
       <location filename="../native/window_errors.cpp" line="54" />
       <location filename="../native/error_report.h" line="32" />
       <source>Move</source>
       <translation>移動</translation>
     </message>
     <message>
-      <location filename="../native/window_rows.cpp" line="310" />
+      <location filename="../native/window_rows.cpp" line="335" />
       <source>Fast move · folder renamed as a whole</source>
       <translation>高速移動・フォルダー全体の名前が変更されました</translation>
     </message>
     <message>
-      <location filename="../native/window_rows.cpp" line="307" />
+      <location filename="../native/window_rows.cpp" line="332" />
       <source>Fast move · local rename</source>
       <translation>高速移動とローカルの名前変更</translation>
     </message>
     <message>
-      <location filename="../native/window_rows.cpp" line="385" />
+      <location filename="../native/window_rows.cpp" line="415" />
       <source>Fast move · no data copied</source>
       <translation>高速移動 · データはコピーされません</translation>
     </message>
     <message>
-      <location filename="../native/window.cpp" line="333" />
+      <location filename="../native/window.cpp" line="318" />
       <source>Reorder queue</source>
       <translation>キューを並べ替える</translation>
     </message>
     <message>
-      <location filename="../native/window.cpp" line="308" />
+      <location filename="../native/window.cpp" line="293" />
       <location filename="../native/transfer_tree.h" line="103" />
       <source>Details</source>
       <translation>詳細</translation>
@@ -562,12 +562,12 @@ Times are approximate.</source>
     <message>
       <location filename="../native/window_completion.cpp" line="25" />
       <location filename="../native/window_completion.cpp" line="9" />
-      <location filename="../native/window.cpp" line="297" />
+      <location filename="../native/window.cpp" line="282" />
       <source>Clears completed operations and the backups needed to restore them.</source>
       <translation>完了した操作とその復元に必要なバックアップをクリアします。</translation>
     </message>
     <message>
-      <location filename="../native/window.cpp" line="295" />
+      <location filename="../native/window.cpp" line="280" />
       <source>Clear completed operations</source>
       <translation>完了した操作をクリアする</translation>
     </message>
@@ -582,12 +582,12 @@ Times are approximate.</source>
       <translation>デバイスを待機中</translation>
     </message>
     <message>
-      <location filename="../native/transfer_metrics.h" line="113" />
+      <location filename="../native/transfer_metrics.h" line="115" />
       <source>Waiting for device · verification before resuming</source>
       <translation>再開する前にデバイスの検証を待機中</translation>
     </message>
     <message>
-      <location filename="../native/transfer_metrics.h" line="120" />
+      <location filename="../native/transfer_metrics.h" line="122" />
       <source>Queued · estimate available when started</source>
       <translation>キューに登録されているため、開始時に見積もりが利用可能になります</translation>
     </message>
@@ -613,12 +613,12 @@ Times are approximate.</source>
       <translation>一時停止・競合</translation>
     </message>
     <message>
-      <location filename="../native/transfer_metrics.h" line="114" />
+      <location filename="../native/transfer_metrics.h" line="116" />
       <source>Paused · remaining time suspended</source>
       <translation>一時停止中・残り時間停止中</translation>
     </message>
     <message>
-      <location filename="../native/window_errors.cpp" line="90" />
+      <location filename="../native/window_errors.cpp" line="93" />
       <location filename="../native/window_errors.cpp" line="23" />
       <location filename="../native/presentation.h" line="52" />
       <source>Error</source>
@@ -630,7 +630,7 @@ Times are approximate.</source>
       <translation>エラー</translation>
     </message>
     <message>
-      <location filename="../native/window_errors.cpp" line="88" />
+      <location filename="../native/window_errors.cpp" line="91" />
       <source>Export failed: </source>
       <translation>エクスポートに失敗しました: </translation>
     </message>
@@ -653,8 +653,8 @@ Times are approximate.</source>
       <location filename="../native/window_profiles.cpp" line="198" />
       <location filename="../native/window_errors.cpp" line="31" />
       <location filename="../native/window_diagnostics.cpp" line="13" />
-      <location filename="../native/window.cpp" line="659" />
-      <location filename="../native/window.cpp" line="96" />
+      <location filename="../native/window.cpp" line="651" />
+      <location filename="../native/window.cpp" line="97" />
       <source>Close</source>
       <translation>閉じる</translation>
     </message>
@@ -664,7 +664,7 @@ Times are approximate.</source>
       <translation>ファイル</translation>
     </message>
     <message>
-      <location filename="../native/window_conflicts.cpp" line="14" />
+      <location filename="../native/window_conflicts.cpp" line="19" />
       <source>File unavailable</source>
       <translation>ファイルが利用できません</translation>
     </message>
@@ -674,13 +674,13 @@ Times are approximate.</source>
       <translation>部分ファイル: </translation>
     </message>
     <message>
-      <location filename="../native/window_conflicts.cpp" line="35" />
-      <location filename="../native/window.cpp" line="435" />
+      <location filename="../native/window_conflicts.cpp" line="68" />
+      <location filename="../native/window.cpp" line="422" />
       <source>File to copy</source>
       <translation>コピーするファイル</translation>
     </message>
     <message>
-      <location filename="../native/window_conflicts.cpp" line="35" />
+      <location filename="../native/window_conflicts.cpp" line="68" />
       <source>File to move</source>
       <translation>移動するファイル</translation>
     </message>
@@ -769,7 +769,7 @@ Date: %1
   ファイルの内容を検証するには --md5 を追加してください。</translation>
     </message>
     <message>
-      <location filename="../native/window.cpp" line="440" />
+      <location filename="../native/window.cpp" line="427" />
       <source>Keep both</source>
       <translation>両方を保持</translation>
     </message>
@@ -780,15 +780,15 @@ Date: %1
     </message>
     <message>
       <location filename="../native/window_profiles.cpp" line="104" />
-      <location filename="../native/window_commands.cpp" line="467" />
-      <location filename="../native/window.cpp" line="239" />
-      <location filename="../native/window.cpp" line="222" />
+      <location filename="../native/window_commands.cpp" line="477" />
+      <location filename="../native/window.cpp" line="224" />
+      <location filename="../native/window.cpp" line="207" />
       <location filename="../native/transfer_diagnostics.h" line="33" />
       <source>Unlimited</source>
       <translation>無制限</translation>
     </message>
     <message>
-      <location filename="../native/clipboard.h" line="108" />
+      <location filename="../native/clipboard.h" line="111" />
       <source>Unable to read files from the Wayland clipboard. Paste again.</source>
       <translation>Wayland クリップボードからファイルを読み取ることができません。もう一度貼り付けます。</translation>
     </message>
@@ -796,8 +796,8 @@ Date: %1
       <location filename="../native/window_profiles.cpp" line="91" />
       <location filename="../native/window_profiles.cpp" line="51" />
       <location filename="../native/window_profiles.cpp" line="51" />
-      <location filename="../native/window_commands.cpp" line="410" />
-      <location filename="../native/window.cpp" line="156" />
+      <location filename="../native/window_commands.cpp" line="420" />
+      <location filename="../native/window.cpp" line="141" />
       <source>Unable to change Gad's startup setting.</source>
       <translation>Gad の起動設定を変更できません。</translation>
     </message>
@@ -832,7 +832,7 @@ Date: %1
       <translation>目的地は空いています。</translation>
     </message>
     <message>
-      <location filename="../native/window.cpp" line="580" />
+      <location filename="../native/window.cpp" line="572" />
       <source>The language changes immediately without interrupting transfers.</source>
       <translation>転送を中断することなく、言語がすぐに変わります。</translation>
     </message>
@@ -848,30 +848,30 @@ Date: %1
       <translation>選択内容は単一の宛先フォルダーを共有しません</translation>
     </message>
     <message>
-      <location filename="../native/window.cpp" line="151" />
+      <location filename="../native/window.cpp" line="136" />
       <source>Starts Gad in the system tray when you sign in.</source>
       <translation>サインインすると、システム トレイで Gad が起動します。</translation>
     </message>
     <message>
       <location filename="../native/window_profiles.cpp" line="114" />
-      <location filename="../native/window.cpp" line="149" />
+      <location filename="../native/window.cpp" line="134" />
       <source>Launch at startup</source>
       <translation>起動時に起動する</translation>
     </message>
     <message>
-      <location filename="../native/window.cpp" line="318" />
+      <location filename="../native/window.cpp" line="303" />
       <source>Open file</source>
       <translation>ファイルを開く</translation>
     </message>
     <message>
       <location filename="../native/window_profiles.cpp" line="117" />
-      <location filename="../native/window.cpp" line="580" />
-      <location filename="../native/window.cpp" line="579" />
+      <location filename="../native/window.cpp" line="572" />
+      <location filename="../native/window.cpp" line="571" />
       <source>Language</source>
       <translation>言語</translation>
     </message>
     <message>
-      <location filename="../native/window_commands.cpp" line="498" />
+      <location filename="../native/window_commands.cpp" line="508" />
       <source>The remote mount path has changed; restore the original mount or add the files again.</source>
       <translation>リモート マウント パスが変更されました。元のマウントを復元するか、ファイルを再度追加してください。</translation>
     </message>
@@ -894,7 +894,7 @@ Date: %1
       <translation>読み取り中にクリップボードが変更されました。もう一度貼り付けます。</translation>
     </message>
     <message>
-      <location filename="../native/clipboard.h" line="123" />
+      <location filename="../native/clipboard.h" line="126" />
       <source>The clipboard is inaccessible. Try again with the Gad window active.</source>
       <translation>クリップボードにアクセスできません。 Gad ウィンドウをアクティブにしてもう一度試してください。</translation>
     </message>
@@ -904,12 +904,12 @@ Date: %1
       <translation>クリップボードにファイル一覧がありません。ファイルマネージャーでファイルをコピーまたは切り取ってください。</translation>
     </message>
     <message>
-      <location filename="../native/window_rows.cpp" line="386" />
+      <location filename="../native/window_rows.cpp" line="416" />
       <source>Reading and comparing source and destination contents</source>
       <translation>ソースと宛先のコンテンツの読み取りと比較</translation>
     </message>
     <message>
-      <location filename="../native/window.cpp" line="291" />
+      <location filename="../native/window.cpp" line="276" />
       <source>Menu commands apply to operations.
 Delete handles each selected row according to its state.
 Backspace also restores completed rows.</source>
@@ -923,12 +923,12 @@ Backspace キーを使用すると、完了した行も復元されます。</tr
       <translation>シンボリックリンク</translation>
     </message>
     <message>
-      <location filename="../native/window_conflicts.cpp" line="13" />
+      <location filename="../native/window_conflicts.cpp" line="18" />
       <source>Symbolic link → </source>
       <translation>シンボリックリンク→ </translation>
     </message>
     <message>
-      <location filename="../native/window.cpp" line="223" />
+      <location filename="../native/window.cpp" line="208" />
       <source>Total speed limit for copies and moves that copy data.
 0 = unlimited.
 Can be changed during transfers; fast renames are not throttled.</source>
@@ -937,12 +937,12 @@ Can be changed during transfers; fast renames are not throttled.</source>
 転送中に変更できます。高速な名前変更は抑制されません。</translation>
     </message>
     <message>
-      <location filename="../native/window.cpp" line="347" />
+      <location filename="../native/window.cpp" line="332" />
       <source>Limit request speed…</source>
       <translation>リクエスト速度を制限します…</translation>
     </message>
     <message>
-      <location filename="../native/window_commands.cpp" line="465" />
+      <location filename="../native/window_commands.cpp" line="475" />
       <source>Limit request speed</source>
       <translation>リクエスト速度を制限する</translation>
     </message>
@@ -952,7 +952,7 @@ Can be changed during transfers; fast renames are not throttled.</source>
       <translation>クリップボード ファイル リストが無効です。</translation>
     </message>
     <message>
-      <location filename="../native/window_conflicts.cpp" line="49" />
+      <location filename="../native/window_conflicts.cpp" line="85" />
       <source>Batch #%1 — %2</source>
       <translation>バッチ #%1 — %2</translation>
     </message>
@@ -967,44 +967,44 @@ Can be changed during transfers; fast renames are not throttled.</source>
       <translation>リモート アクセスの応答に時間がかかりすぎます。接続を確認してください。</translation>
     </message>
     <message>
-      <location filename="../native/window_rows.cpp" line="371" />
+      <location filename="../native/window_rows.cpp" line="401" />
       <source>MD5 </source>
       <translation>MD5 </translation>
     </message>
     <message>
-      <location filename="../native/transfer_metrics.h" line="122" />
+      <location filename="../native/transfer_metrics.h" line="124" />
       <source>MD5: </source>
       <translation>MD5: </translation>
     </message>
     <message>
-      <location filename="../native/window_rows.cpp" line="376" />
+      <location filename="../native/window_rows.cpp" line="406" />
       <source>MD5 OK · </source>
       <translation>MD5 OK · </translation>
     </message>
     <message>
-      <location filename="../native/window.cpp" line="351" />
+      <location filename="../native/window.cpp" line="336" />
       <source>Pause</source>
       <translation>一時停止</translation>
     </message>
     <message>
-      <location filename="../native/window.cpp" line="337" />
+      <location filename="../native/window.cpp" line="322" />
       <source>Changes the priority of queued rows.
 Folders keep their descendants; destinations and active transfers are unchanged.</source>
       <translation>キューに入れられた行の優先順位を変更します。
 フォルダーはその子孫を保持します。宛先とアクティブな転送は変更されません。</translation>
     </message>
     <message>
-      <location filename="../native/window.cpp" line="334" />
+      <location filename="../native/window.cpp" line="319" />
       <source>Move up</source>
       <translation>上に移動</translation>
     </message>
     <message>
-      <location filename="../native/window.cpp" line="443" />
+      <location filename="../native/window.cpp" line="430" />
       <source>Skips this file and keeps its source, including during moves.</source>
       <translation>このファイルをスキップし、移動中も含めてそのソースを保持します。</translation>
     </message>
     <message>
-      <location filename="../native/window_errors.cpp" line="90" />
+      <location filename="../native/window_errors.cpp" line="93" />
       <location filename="../native/window_errors.cpp" line="23" />
       <source>Operation</source>
       <translation>操作</translation>
@@ -1024,7 +1024,7 @@ Duplicates are grouped together.</source>
 重複はグループ化されます。</translation>
     </message>
     <message>
-      <location filename="../native/window.cpp" line="317" />
+      <location filename="../native/window.cpp" line="302" />
       <source>Open containing folder</source>
       <translation>含まれているフォルダーを開く</translation>
     </message>
@@ -1034,12 +1034,12 @@ Duplicates are grouped together.</source>
       <translation>参照…</translation>
     </message>
     <message>
-      <location filename="../native/window.cpp" line="336" />
+      <location filename="../native/window.cpp" line="321" />
       <source>Move to end of queue</source>
       <translation>キューの最後に移動</translation>
     </message>
     <message>
-      <location filename="../native/window_commands.cpp" line="466" />
+      <location filename="../native/window_commands.cpp" line="476" />
       <source>Limit for each of the %1 selected request(s).
 Applies to all their rows. The global limit still applies.
 0 = unlimited.</source>
@@ -1053,7 +1053,7 @@ Applies to all their rows. The global limit still applies.
       <translation>複数の Dolphin ウィンドウがアクティブになっているように見えます。ターゲットウィンドウから再度貼り付けます。</translation>
     </message>
     <message>
-      <location filename="../native/window.cpp" line="308" />
+      <location filename="../native/window.cpp" line="293" />
       <location filename="../native/transfer_tree.h" line="103" />
       <source>Progress</source>
       <translation>進行状況</translation>
@@ -1066,28 +1066,28 @@ Applies to all their rows. The global limit still applies.
 </translation>
     </message>
     <message>
-      <location filename="../native/window_rows.cpp" line="461" />
-      <location filename="../native/window_rows.cpp" line="412" />
+      <location filename="../native/window_rows.cpp" line="494" />
+      <location filename="../native/window_rows.cpp" line="442" />
       <source>Properties: %1 warning(s)</source>
       <translation>プロパティ: %1 警告</translation>
     </message>
     <message>
-      <location filename="../native/window_rows.cpp" line="397" />
+      <location filename="../native/window_rows.cpp" line="427" />
       <source>Properties differ</source>
       <translation>プロパティが異なります</translation>
     </message>
     <message>
-      <location filename="../native/window_rows.cpp" line="397" />
+      <location filename="../native/window_rows.cpp" line="427" />
       <source>Visible properties match</source>
       <translation>表示されているプロパティが一致する</translation>
     </message>
     <message>
-      <location filename="../native/window_rows.cpp" line="461" />
+      <location filename="../native/window_rows.cpp" line="494" />
       <source>Properties verified: %1</source>
       <translation>検証されたプロパティ: %1</translation>
     </message>
     <message>
-      <location filename="../native/window.cpp" line="250" />
+      <location filename="../native/window.cpp" line="235" />
       <source>Ready to copy</source>
       <translation>コピーの準備ができました</translation>
     </message>
@@ -1097,7 +1097,7 @@ Applies to all their rows. The global limit still applies.
       <translation>デバイスが切断され、一時停止されました</translation>
     </message>
     <message>
-      <location filename="../native/window.cpp" line="516" />
+      <location filename="../native/window.cpp" line="506" />
       <location filename="../native/completion_plan.h" line="11" />
       <source>Quit Gad</source>
       <translation>Gad を終了</translation>
@@ -1113,7 +1113,7 @@ Applies to all their rows. The global limit still applies.
       <translation>テキストレポート (*.txt);;JSON レポート (*.json)</translation>
     </message>
     <message>
-      <location filename="../native/window.cpp" line="103" />
+      <location filename="../native/window.cpp" line="104" />
       <source>Reads and compares source and destination contents before marking each file complete.
 Applies to new transfers, including those started from Dolphin.</source>
       <translation>各ファイルに完了のマークを付ける前に、ソースと宛先の内容を読み取り、比較します。
@@ -1125,7 +1125,7 @@ Dolphin から開始された転送を含む、新しい転送に適用されま
       <translation>復元されました</translation>
     </message>
     <message>
-      <location filename="../native/window_rows.cpp" line="304" />
+      <location filename="../native/window_rows.cpp" line="329" />
       <source>Restoration requested · waiting for active transfers to finish</source>
       <translation>復元が要求されました。アクティブな転送が完了するのを待っています</translation>
     </message>
@@ -1135,7 +1135,7 @@ Dolphin から開始された転送を含む、新しい転送に適用されま
       <translation>復元が待機中</translation>
     </message>
     <message>
-      <location filename="../native/transfer_metrics.h" line="119" />
+      <location filename="../native/transfer_metrics.h" line="121" />
       <source>Restoring · remaining time unknown</source>
       <translation>復旧中・残り時間不明</translation>
     </message>
@@ -1145,57 +1145,56 @@ Dolphin から開始された転送を含む、新しい転送に適用されま
       <translation>復元中…</translation>
     </message>
     <message>
-      <location filename="../native/window.cpp" line="443" />
+      <location filename="../native/window.cpp" line="430" />
       <source>Replaces the destination with the source.
 The previous destination is retained in the restoration journal.</source>
       <translation>宛先をソースに置き換えます。
 以前の宛先は復元ジャーナルに保持されます。</translation>
     </message>
     <message>
-      <location filename="../native/window.cpp" line="440" />
+      <location filename="../native/window.cpp" line="427" />
       <source>Replace existing file</source>
       <translation>既存のファイルを置き換える</translation>
     </message>
     <message>
-      <location filename="../native/transfer_metrics.h" line="118" />
+      <location filename="../native/transfer_metrics.h" line="120" />
       <source>Local rename · no data copied</source>
       <translation>ローカルの名前変更 · データはコピーされません</translation>
     </message>
     <message>
-      <location filename="../native/window.cpp" line="352" />
+      <location filename="../native/window.cpp" line="337" />
       <source>Resume</source>
       <translation>再開する</translation>
     </message>
     <message>
       <location filename="../native/window_profiles.cpp" line="109" />
-      <location filename="../native/window.cpp" line="139" />
+      <location filename="../native/window.cpp" line="127" />
       <source>Resume after interruption</source>
       <translation>中断後の再開</translation>
     </message>
     <message>
       <location filename="../native/window_rows.cpp" line="76" />
-      <location filename="../native/window_rows.cpp" line="58" />
       <source>Resume queue</source>
       <translation>キューを再開する</translation>
     </message>
     <message>
-      <location filename="../native/window.cpp" line="356" />
+      <location filename="../native/window.cpp" line="341" />
       <source>Resume interrupted batches</source>
       <translation>中断されたバッチを再開する</translation>
     </message>
     <message>
-      <location filename="../native/window_rows.cpp" line="390" />
+      <location filename="../native/window_rows.cpp" line="420" />
       <source>Resumed from </source>
       <translation>から再開 </translation>
     </message>
     <message>
-      <location filename="../native/window_rows.cpp" line="373" />
+      <location filename="../native/window_rows.cpp" line="403" />
       <source>Resume </source>
       <translation>再開する </translation>
     </message>
     <message>
-      <location filename="../native/window_commands.cpp" line="313" />
-      <location filename="../native/window_commands.cpp" line="268" />
+      <location filename="../native/window_commands.cpp" line="323" />
+      <location filename="../native/window_commands.cpp" line="278" />
       <location filename="../native/application.cpp" line="234" />
       <source>Invalid request</source>
       <translation>無効なリクエスト</translation>
@@ -1206,7 +1205,7 @@ The previous destination is retained in the restoration journal.</source>
       <translation>修復が未完了</translation>
     </message>
     <message>
-      <location filename="../native/window.cpp" line="372" />
+      <location filename="../native/window.cpp" line="357" />
       <source>Remove from list / stop</source>
       <translation>リストから削除/停止</translation>
     </message>
@@ -1216,7 +1215,7 @@ The previous destination is retained in the restoration journal.</source>
       <translation>復元を準備した後、キャンセルされた行を再アクティブ化します。</translation>
     </message>
     <message>
-      <location filename="../native/window.cpp" line="353" />
+      <location filename="../native/window.cpp" line="338" />
       <source>Reactivate canceled rows</source>
       <translation>キャンセルされた行を再アクティブ化する</translation>
     </message>
@@ -1248,14 +1247,14 @@ The global pause still applies.</source>
     </message>
     <message>
       <location filename="../native/window_errors.cpp" line="26" />
-      <location filename="../native/window.cpp" line="354" />
+      <location filename="../native/window.cpp" line="339" />
       <source>Retry failed files only</source>
       <translation>失敗したファイルのみを再試行します</translation>
     </message>
     <message>
-      <location filename="../native/window_errors.cpp" line="90" />
+      <location filename="../native/window_errors.cpp" line="93" />
       <location filename="../native/window_errors.cpp" line="23" />
-      <location filename="../native/window.cpp" line="308" />
+      <location filename="../native/window.cpp" line="293" />
       <location filename="../native/window.cpp" line="30" />
       <location filename="../native/transfer_tree.h" line="103" />
       <source>Source</source>
@@ -1267,18 +1266,18 @@ The global pause still applies.</source>
       <translation>コピー元が無効です。</translation>
     </message>
     <message>
-      <location filename="../native/window.cpp" line="312" />
+      <location filename="../native/window.cpp" line="297" />
       <source>Delete: removes completed rows, cancels active rows, and removes queued rows. Backspace: restores selected completed copies and moves; otherwise acts like Delete. Two operations can run together on separate disks. Right-click: Process next and Reorder queue change the order of queued batches.</source>
       <translation>削除: 完了した行を削除し、アクティブな行をキャンセルし、キューに入れられた行を削除します。 Backspace: 選択した完了したコピーを復元し、移動します。それ以外の場合は、削除と同様に動作します。 2 つの操作を別々のディスク上で同時に実行できます。右クリック: [次の処理] および [キューの並べ替え] により、キューに入れられたバッチの順序が変更されます。</translation>
     </message>
     <message>
       <location filename="../native/window_profiles.cpp" line="116" />
-      <location filename="../native/window.cpp" line="564" />
+      <location filename="../native/window.cpp" line="556" />
       <source>System</source>
       <translation>システム設定</translation>
     </message>
     <message>
-      <location filename="../native/window.cpp" line="323" />
+      <location filename="../native/window.cpp" line="308" />
       <source>Select entire batch</source>
       <translation>バッチ全体を選択</translation>
     </message>
@@ -1288,7 +1287,7 @@ The global pause still applies.</source>
       <translation>単一のファイルを選択して開きます。</translation>
     </message>
     <message>
-      <location filename="../native/window_conflicts.cpp" line="16" />
+      <location filename="../native/window_conflicts.cpp" line="21" />
       <source>Size: </source>
       <translation>サイズ： </translation>
     </message>
@@ -1305,25 +1304,24 @@ The global pause still applies.</source>
       <translation>すべてのファイル</translation>
     </message>
     <message>
-      <location filename="../native/window.cpp" line="270" />
+      <location filename="../native/window.cpp" line="255" />
       <source>Cancel all</source>
       <translation>すべてキャンセル</translation>
     </message>
     <message>
-      <location filename="../native/window.cpp" line="278" />
+      <location filename="../native/window.cpp" line="263" />
       <source>Cancel all and restore</source>
       <translation>すべてキャンセルして復元する</translation>
     </message>
     <message>
       <location filename="../native/window_rows.cpp" line="76" />
-      <location filename="../native/window_rows.cpp" line="58" />
-      <location filename="../native/window.cpp" line="511" />
-      <location filename="../native/window.cpp" line="257" />
+      <location filename="../native/window.cpp" line="500" />
+      <location filename="../native/window.cpp" line="242" />
       <source>Pause all</source>
       <translation>すべて一時停止する</translation>
     </message>
     <message>
-      <location filename="../native/window.cpp" line="332" />
+      <location filename="../native/window.cpp" line="317" />
       <source>Process next</source>
       <translation>次の工程</translation>
     </message>
@@ -1349,7 +1347,7 @@ Copied: %2 / %3 bytes
 </translation>
     </message>
     <message>
-      <location filename="../native/window_conflicts.cpp" line="61" />
+      <location filename="../native/window_conflicts.cpp" line="97" />
       <source>A file already exists</source>
       <translation>ファイルはすでに存在します</translation>
     </message>
@@ -1376,7 +1374,7 @@ Copied: %2 / %3 bytes
       <translation>ローカル ファイル、または kdeconnect://、ftp://、sftp://、または smb:// アドレスを使用します。</translation>
     </message>
     <message>
-      <location filename="../native/window.cpp" line="650" />
+      <location filename="../native/window.cpp" line="642" />
       <source>Version: %1
 Build date: %2</source>
       <translation>バージョン: %1
@@ -1388,7 +1386,7 @@ Build date: %2</source>
       <translation>リストで表示</translation>
     </message>
     <message>
-      <location filename="../native/window.cpp" line="419" />
+      <location filename="../native/window.cpp" line="404" />
       <source>Show file in list</source>
       <translation>ファイルをリストに表示</translation>
     </message>
@@ -1398,26 +1396,26 @@ Build date: %2</source>
       <translation>MD5を検証中…</translation>
     </message>
     <message>
-      <location filename="../native/window.cpp" line="358" />
+      <location filename="../native/window.cpp" line="343" />
       <source>Verifies and resumes interrupted batches containing the selected rows, without copying completed files again.</source>
       <translation>完了したファイルを再度コピーすることなく、選択した行を含む中断されたバッチを検証して再開します。</translation>
     </message>
     <message>
       <location filename="../native/window_profiles.cpp" line="109" />
-      <location filename="../native/window.cpp" line="101" />
+      <location filename="../native/window.cpp" line="102" />
       <source>Verify files using MD5</source>
       <translation>MD5 を使用してファイルを検証する</translation>
     </message>
     <message>
       <location filename="../native/window_profiles.cpp" line="109" />
-      <location filename="../native/window.cpp" line="110" />
+      <location filename="../native/window.cpp" line="108" />
       <location filename="../native/application.cpp" line="103" />
       <source>Verify properties</source>
       <translation>プロパティの検証</translation>
     </message>
     <message>
       <location filename="../native/window_profiles.cpp" line="109" />
-      <location filename="../native/window.cpp" line="119" />
+      <location filename="../native/window.cpp" line="114" />
       <source>Check available space</source>
       <translation>空きスペースを確認する</translation>
     </message>
@@ -1429,17 +1427,17 @@ Build date: %2</source>
 </translation>
     </message>
     <message>
-      <location filename="../native/transfer_metrics.h" line="123" />
+      <location filename="../native/transfer_metrics.h" line="125" />
       <source>calculating speed… · estimating remaining time</source>
       <translation>速度の計算… · 残り時間の推定</translation>
     </message>
     <message>
-      <location filename="../native/transfer_metrics.h" line="103" />
+      <location filename="../native/transfer_metrics.h" line="105" />
       <source>unknown</source>
       <translation>未知</translation>
     </message>
     <message>
-      <location filename="../native/window.cpp" line="650" />
+      <location filename="../native/window.cpp" line="642" />
       <source>not specified</source>
       <translation>指定されていない</translation>
     </message>
@@ -1449,25 +1447,25 @@ Build date: %2</source>
       <translation>決定が必要です</translation>
     </message>
     <message>
-      <location filename="../native/transfer_metrics.h" line="115" />
+      <location filename="../native/transfer_metrics.h" line="117" />
       <source>Decision required · remaining time unknown</source>
       <translation>要決断・残り時間不明</translation>
     </message>
     <message>
-      <location filename="../native/window.cpp" line="454" />
+      <location filename="../native/window.cpp" line="441" />
       <source>About</source>
       <translation>このアプリについて</translation>
     </message>
     <message>
-      <location filename="../native/window.cpp" line="644" />
+      <location filename="../native/window.cpp" line="636" />
       <source>About Gad</source>
       <translation>Gad について</translation>
     </message>
     <message>
-      <location filename="../native/window_errors.cpp" line="90" />
+      <location filename="../native/window_errors.cpp" line="93" />
       <location filename="../native/window_errors.cpp" line="23" />
       <location filename="../native/window_diagnostics.cpp" line="14" />
-      <location filename="../native/window.cpp" line="308" />
+      <location filename="../native/window.cpp" line="293" />
       <location filename="../native/transfer_tree.h" line="103" />
       <source>Status</source>
       <translation>状態</translation>
@@ -1566,13 +1564,13 @@ Restore transfer queue order to drag rows.</source>
       <translation>この列を並べ替えから削除します</translation>
     </message>
     <message>
-      <location filename="../native/window.cpp" line="308" />
+      <location filename="../native/window.cpp" line="293" />
       <location filename="../native/transfer_tree.h" line="103" />
       <source>Order</source>
       <translation>処理順</translation>
     </message>
     <message>
-      <location filename="../native/window_rows.cpp" line="180" />
+      <location filename="../native/window_rows.cpp" line="199" />
       <source>Batch #%1</source>
       <translation>バッチ #%1</translation>
     </message>
@@ -1590,12 +1588,12 @@ This is not a completion order; transfers may run in parallel.</source>
     </message>
     <message>
       <location filename="../native/window_profiles.cpp" line="110" />
-      <location filename="../native/window.cpp" line="188" />
+      <location filename="../native/window.cpp" line="173" />
       <source>Include hidden items</source>
       <translation>隠しファイルとフォルダーを含める</translation>
     </message>
     <message>
-      <location filename="../native/window.cpp" line="189" />
+      <location filename="../native/window.cpp" line="174" />
       <source>Hidden items have a name starting with a dot.
 This option applies to new copies and moves only.</source>
       <translation>非表示の項目には、ドットで始まる名前が付いています。
@@ -1611,17 +1609,17 @@ Excluded items stay at the source during moves.</source>
 除外されたアイテムは、移動中もソースに残ります。</translation>
     </message>
     <message>
-      <location filename="../native/window_commands.cpp" line="513" />
+      <location filename="../native/window_commands.cpp" line="523" />
       <source>%1 folder rule(s) · %2 file rule(s)</source>
       <translation>%1 フォルダー ルール · %2 ファイル ルール</translation>
     </message>
     <message>
-      <location filename="../native/window_commands.cpp" line="513" />
+      <location filename="../native/window_commands.cpp" line="523" />
       <source>No name exclusions</source>
       <translation>名前による除外なし</translation>
     </message>
     <message>
-      <location filename="../native/window_commands.cpp" line="531" />
+      <location filename="../native/window_commands.cpp" line="541" />
       <source>One name pattern per line, at any depth.
 * matches any text; ? matches one character.
 Folder exclusions skip their entire contents.
@@ -1633,29 +1631,29 @@ Rules apply to new transfers only; excluded items are kept at the source during 
     </message>
     <message>
       <location filename="../native/window_profiles.cpp" line="112" />
-      <location filename="../native/window_commands.cpp" line="535" />
+      <location filename="../native/window_commands.cpp" line="545" />
       <source>Excluded folders</source>
       <translation>除外するフォルダー</translation>
     </message>
     <message>
       <location filename="../native/window_profiles.cpp" line="112" />
-      <location filename="../native/window_commands.cpp" line="536" />
+      <location filename="../native/window_commands.cpp" line="546" />
       <source>Excluded files and symbolic links</source>
       <translation>除外されたファイルとシンボリックリンク</translation>
     </message>
     <message>
-      <location filename="../native/window_rows.cpp" line="303" />
+      <location filename="../native/window_rows.cpp" line="328" />
       <source>No items to transfer after exclusions.</source>
       <translation>除外後に転送するアイテムはありません。</translation>
     </message>
     <message>
       <location filename="../native/window_profiles.cpp" line="109" />
-      <location filename="../native/window.cpp" line="191" />
+      <location filename="../native/window.cpp" line="176" />
       <source>Allow duplication in the same folder</source>
       <translation>同じフォルダー内での複製を許可</translation>
     </message>
     <message>
-      <location filename="../native/window.cpp" line="192" />
+      <location filename="../native/window.cpp" line="177" />
       <source>Copying into the source folder creates name_copied1, name_copied2, etc.
 File extensions are preserved.
 Applies to new copies only; moves are not duplicated.</source>
@@ -1664,58 +1662,58 @@ Applies to new copies only; moves are not duplicated.</source>
 新しいコピーのみに適用され、移動では複製しません。</translation>
     </message>
     <message>
-      <location filename="../native/window.cpp" line="88" />
-      <location filename="../native/window.cpp" line="83" />
-      <location filename="../native/window.cpp" line="78" />
+      <location filename="../native/window.cpp" line="89" />
+      <location filename="../native/window.cpp" line="84" />
+      <location filename="../native/window.cpp" line="79" />
       <source>Settings</source>
       <translation>設定</translation>
     </message>
     <message>
-      <location filename="../native/window.cpp" line="80" />
+      <location filename="../native/window.cpp" line="81" />
       <source>Options…</source>
       <translation>オプション…</translation>
     </message>
     <message>
-      <location filename="../native/window.cpp" line="466" />
-      <location filename="../native/window.cpp" line="88" />
+      <location filename="../native/window.cpp" line="453" />
+      <location filename="../native/window.cpp" line="89" />
       <source>Shortcuts</source>
       <translation>ショートカット</translation>
     </message>
     <message>
       <location filename="../native/window_profiles.cpp" line="114" />
-      <location filename="../native/window.cpp" line="467" />
+      <location filename="../native/window.cpp" line="454" />
       <source>Ctrl+V with Gad in Dolphin</source>
       <translation>Dolphin で Ctrl+V を Gad に割り当てる</translation>
     </message>
     <message>
       <location filename="../native/window_profiles.cpp" line="114" />
-      <location filename="../native/window.cpp" line="476" />
+      <location filename="../native/window.cpp" line="463" />
       <source>Ctrl+V with Gad in Konqueror</source>
       <translation>Konqueror で Ctrl+V を Gad に割り当てる</translation>
     </message>
     <message>
-      <location filename="../native/window.cpp" line="471" />
+      <location filename="../native/window.cpp" line="458" />
       <source>Restart Dolphin after changing its shortcut.</source>
       <translation>ショートカットを変更した後は Dolphin を再起動してください。</translation>
     </message>
     <message>
-      <location filename="../native/window.cpp" line="477" />
+      <location filename="../native/window.cpp" line="464" />
       <source>Applies to Konqueror launched with Gad. Text pastes remain native.</source>
       <translation>Gad と連携して起動した Konqueror に適用されます。テキストの貼り付けは通常どおり動作します。</translation>
     </message>
     <message>
-      <location filename="../native/window.cpp" line="480" />
+      <location filename="../native/window.cpp" line="467" />
       <source>Open Konqueror with Gad</source>
       <translation>Gad と連携して Konqueror を開く</translation>
     </message>
     <message>
+      <location filename="../native/window_commands.cpp" line="209" />
       <location filename="../native/window_commands.cpp" line="199" />
-      <location filename="../native/window_commands.cpp" line="189" />
       <source>Unable to change the Dolphin shortcut.</source>
       <translation>Dolphin のショートカットを変更できませんでした。</translation>
     </message>
     <message>
-      <location filename="../native/window.cpp" line="482" />
+      <location filename="../native/window.cpp" line="471" />
       <source>Unable to start Konqueror.</source>
       <translation>Konqueror を起動できませんでした。</translation>
     </message>
@@ -1735,7 +1733,7 @@ Applies to new copies only; moves are not duplicated.</source>
       <translation>同じ名前のプロファイルが既に存在します。</translation>
     </message>
     <message>
-      <location filename="../native/window.cpp" line="240" />
+      <location filename="../native/window.cpp" line="225" />
       <source>Applies to new requests only.
 Existing requests and the global speed limit stay unchanged.</source>
       <translation>新しい要求にのみ適用されます。
@@ -1754,7 +1752,7 @@ Existing requests and the global speed limit stay unchanged.</source>
     </message>
     <message>
       <location filename="../native/window_profiles.cpp" line="106" />
-      <location filename="../native/window.cpp" line="243" />
+      <location filename="../native/window.cpp" line="228" />
       <source>Default limit for new requests:</source>
       <translation>新しい要求の既定の速度制限：</translation>
     </message>
@@ -1764,16 +1762,16 @@ Existing requests and the global speed limit stay unchanged.</source>
       <translation>プロファイルを削除</translation>
     </message>
     <message>
-      <location filename="../native/window_commands.cpp" line="267" />
+      <location filename="../native/window_commands.cpp" line="277" />
       <location filename="../native/transfer_profiles.h" line="38" />
       <source>Enter a profile name (up to 100 characters).</source>
       <translation>プロファイル名を入力してください（100文字以内）。</translation>
     </message>
     <message>
-      <location filename="../native/window_commands.cpp" line="321" />
-      <location filename="../native/window_commands.cpp" line="315" />
-      <location filename="../native/window_commands.cpp" line="285" />
-      <location filename="../native/window_commands.cpp" line="235" />
+      <location filename="../native/window_commands.cpp" line="331" />
+      <location filename="../native/window_commands.cpp" line="325" />
+      <location filename="../native/window_commands.cpp" line="295" />
+      <location filename="../native/window_commands.cpp" line="245" />
       <location filename="../native/transfer_profiles.h" line="97" />
       <location filename="../native/transfer_profiles.h" line="93" />
       <location filename="../native/transfer_profiles.h" line="44" />
@@ -1861,9 +1859,9 @@ Existing requests and the global speed limit stay unchanged.</source>
       <location filename="../native/window_profiles.cpp" line="46" />
       <location filename="../native/window_profiles.cpp" line="43" />
       <location filename="../native/window_profiles.cpp" line="32" />
-      <location filename="../native/window_commands.cpp" line="319" />
-      <location filename="../native/window_commands.cpp" line="277" />
-      <location filename="../native/window.cpp" line="707" />
+      <location filename="../native/window_commands.cpp" line="329" />
+      <location filename="../native/window_commands.cpp" line="287" />
+      <location filename="../native/window.cpp" line="700" />
       <source>Settings are already being applied.</source>
       <translation>設定を適用中です。</translation>
     </message>
@@ -1897,38 +1895,38 @@ Applying a profile does not change the destination or start a transfer.</source>
 適用してもコピー先は変わらず、転送は開始されません。</translation>
     </message>
     <message>
-      <location filename="../native/window_commands.cpp" line="275" />
+      <location filename="../native/window_commands.cpp" line="285" />
       <source>Transfer profile not found.</source>
       <translation>転送プロファイルが見つかりません。</translation>
     </message>
     <message>
-      <location filename="../native/window.cpp" line="202" />
+      <location filename="../native/window.cpp" line="187" />
       <source>Ask</source>
       <translation>確認する</translation>
     </message>
     <message>
       <location filename="../native/window_profiles.cpp" line="106" />
-      <location filename="../native/window.cpp" line="203" />
+      <location filename="../native/window.cpp" line="188" />
       <source>File conflicts:</source>
       <translation>ファイルの競合:</translation>
     </message>
     <message>
-      <location filename="../native/window.cpp" line="202" />
+      <location filename="../native/window.cpp" line="187" />
       <source>Keep both files</source>
       <translation>両方のファイルを保持</translation>
     </message>
     <message>
-      <location filename="../native/window.cpp" line="202" />
+      <location filename="../native/window.cpp" line="187" />
       <source>Replace older files only</source>
       <translation>古いファイルのみ置換</translation>
     </message>
     <message>
-      <location filename="../native/window.cpp" line="202" />
+      <location filename="../native/window.cpp" line="187" />
       <source>Skip existing files</source>
       <translation>既存のファイルをスキップ</translation>
     </message>
     <message>
-      <location filename="../native/window.cpp" line="205" />
+      <location filename="../native/window.cpp" line="190" />
       <source>Applies to new requests and is saved in profiles.
 Existing folders are merged.
 Older means a strictly earlier modification time; equal or newer files are kept.
@@ -1975,12 +1973,12 @@ Unreadable dates or symbolic links stop the file instead of replacing it automat
       <translation>から</translation>
     </message>
     <message>
-      <location filename="../native/window_rows.cpp" line="180" />
+      <location filename="../native/window_rows.cpp" line="199" />
       <source>Added:</source>
       <translation>追加日時:</translation>
     </message>
     <message>
-      <location filename="../native/window_rows.cpp" line="179" />
+      <location filename="../native/window_rows.cpp" line="198" />
       <source>Unknown date (older history)</source>
       <translation>日時不明（古い履歴）</translation>
     </message>
@@ -2085,7 +2083,7 @@ History must be retained; cleared operations cannot be searched.</source>
       <translation>ファイル操作の準備中、またはファイル入出力を待っています。</translation>
     </message>
     <message>
-      <location filename="../native/transfer_diagnostics.h" line="66" />
+      <location filename="../native/transfer_diagnostics.h" line="68" />
       <source>Property verification is enabled; this setting alone does not prove it is causing a delay.</source>
       <translation>プロパティの検証は有効ですが、この設定だけでは遅延の原因だとは判断できません。</translation>
     </message>
@@ -2121,8 +2119,8 @@ History must be retained; cleared operations cannot be searched.</source>
     </message>
     <message>
       <location filename="../native/window_diagnostics.cpp" line="14" />
-      <location filename="../native/window.cpp" line="493" />
-      <location filename="../native/window.cpp" line="88" />
+      <location filename="../native/window.cpp" line="482" />
+      <location filename="../native/window.cpp" line="89" />
       <source>Speed limits</source>
       <translation>転送速度</translation>
     </message>
@@ -2132,7 +2130,7 @@ History must be retained; cleared operations cannot be searched.</source>
       <translation>転送の診断</translation>
     </message>
     <message>
-      <location filename="../native/window.cpp" line="499" />
+      <location filename="../native/window.cpp" line="488" />
       <source>Transfer diagnostics…</source>
       <translation>転送の診断…</translation>
     </message>
@@ -2178,12 +2176,12 @@ History must be retained; cleared operations cannot be searched.</source>
     </message>
     <message>
       <location filename="../native/window_profiles.cpp" line="108" />
-      <location filename="../native/window.cpp" line="173" />
+      <location filename="../native/window.cpp" line="158" />
       <source>Verify fast moves</source>
       <translation>高速移動を検証</translation>
     </message>
     <message>
-      <location filename="../native/window.cpp" line="174" />
+      <location filename="../native/window.cpp" line="159" />
       <source>After a local rename, checks identity, type, size, modification time, permissions, owner/group, symbolic links, the complete tree and removal of the original path.
 Does not read file contents; MD5 remains a separate option that uses the copy path.
 A failed check keeps the moved result and its restoration journal.
@@ -2194,18 +2192,18 @@ Applies to new requests and is saved in profiles.</source>
 新しい要求に適用し、プロファイルに保存します。</translation>
     </message>
     <message>
-      <location filename="../native/window_rows.cpp" line="378" />
-      <location filename="../native/transfer_metrics.h" line="117" />
+      <location filename="../native/window_rows.cpp" line="408" />
+      <location filename="../native/transfer_metrics.h" line="119" />
       <source>Verifying fast move · metadata and paths</source>
       <translation>高速移動を検証中 · メタデータとパス</translation>
     </message>
     <message>
-      <location filename="../native/window_rows.cpp" line="379" />
+      <location filename="../native/window_rows.cpp" line="409" />
       <source>Fast move verified · identity and metadata</source>
       <translation>高速移動を検証済み · 同一性とメタデータ</translation>
     </message>
     <message>
-      <location filename="../native/window_rows.cpp" line="381" />
+      <location filename="../native/window_rows.cpp" line="411" />
       <source>Checked path:</source>
       <translation>確認したパス:</translation>
     </message>
@@ -2227,8 +2225,8 @@ Applies to new requests and is saved in profiles.</source>
     <message>
       <location filename="../native/window_profiles.cpp" line="42" />
       <location filename="../native/window_profiles.cpp" line="31" />
-      <location filename="../native/window_commands.cpp" line="308" />
-      <location filename="../native/window_commands.cpp" line="264" />
+      <location filename="../native/window_commands.cpp" line="318" />
+      <location filename="../native/window_commands.cpp" line="274" />
       <source>A completion action is being dispatched; no operation was added</source>
       <translation>終了時アクションを送信中のため操作を追加しませんでした</translation>
     </message>
@@ -2305,16 +2303,16 @@ Applies to new requests and is saved in profiles.</source>
     </message>
     <message>
       <location filename="../native/window_completion.cpp" line="87" />
-      <location filename="../native/window_commands.cpp" line="316" />
-      <location filename="../native/window_commands.cpp" line="286" />
-      <location filename="../native/window_commands.cpp" line="244" />
+      <location filename="../native/window_commands.cpp" line="326" />
+      <location filename="../native/window_commands.cpp" line="296" />
+      <location filename="../native/window_commands.cpp" line="254" />
       <source>Invalid completion action</source>
       <translation>終了時アクションが無効です</translation>
     </message>
     <message>
-      <location filename="../native/window_commands.cpp" line="317" />
-      <location filename="../native/window_commands.cpp" line="287" />
-      <location filename="../native/window_commands.cpp" line="245" />
+      <location filename="../native/window_commands.cpp" line="327" />
+      <location filename="../native/window_commands.cpp" line="297" />
+      <location filename="../native/window_commands.cpp" line="255" />
       <source>Invalid countdown: use 5 to 3600 whole seconds.</source>
       <translation>カウントダウンは5～3600の整数秒で指定してください。</translation>
     </message>
@@ -2401,18 +2399,18 @@ Applies to new requests and is saved in profiles.</source>
     </message>
     <message>
       <location filename="../native/window_profiles.cpp" line="115" />
-      <location filename="../native/window.cpp" line="483" />
+      <location filename="../native/window.cpp" line="472" />
       <source>Ctrl+V with Gad in Krusader</source>
       <translation>Krusader で Gad を使って Ctrl+V</translation>
     </message>
     <message>
-      <location filename="../native/window.cpp" line="487" />
+      <location filename="../native/window.cpp" line="476" />
       <source>Restart Krusader after changing its shortcut. Gad pastes files into the active panel. F5 and F6 remain unchanged.</source>
       <translation>ショートカットを変更した後は Krusader を再起動してください。Gad はアクティブなパネルにファイルを貼り付けます。F5 と F6 は変更されません。</translation>
     </message>
     <message>
+      <location filename="../native/window_commands.cpp" line="234" />
       <location filename="../native/window_commands.cpp" line="224" />
-      <location filename="../native/window_commands.cpp" line="214" />
       <source>Unable to change the Krusader shortcut.</source>
       <translation>Krusader のショートカットを変更できません。</translation>
     </message>
@@ -2628,8 +2626,8 @@ Applies to new requests and is saved in profiles.</source>
       <translation>開始</translation>
     </message>
     <message>
-      <location filename="../native/window_rows.cpp" line="363" />
-      <location filename="../native/window_rows.cpp" line="292" />
+      <location filename="../native/window_rows.cpp" line="393" />
+      <location filename="../native/window_rows.cpp" line="317" />
       <location filename="../native/transfer_diagnostics.h" line="36" />
       <source>Ready to start</source>
       <translation>開始待ち</translation>
@@ -2645,7 +2643,7 @@ Applies to new requests and is saved in profiles.</source>
       <translation>一覧の準備ができた手動追加ファイルを開始します。クリップボードからの貼り付けは自動的に開始します。全体の一時停止は維持されます。</translation>
     </message>
     <message>
-      <location filename="../native/window.cpp" line="259" />
+      <location filename="../native/window.cpp" line="244" />
       <source>Starts the prepared queue, pauses active transfers, or resumes the paused queue.</source>
       <translation>準備済みキューを開始するか、転送を一時停止または再開します。</translation>
     </message>
@@ -2655,7 +2653,7 @@ Applies to new requests and is saved in profiles.</source>
       <translation>取り消す変更はありません</translation>
     </message>
     <message>
-      <location filename="../native/window_rows.cpp" line="200" />
+      <location filename="../native/window_rows.cpp" line="221" />
       <source>Limit: %1</source>
       <translation>上限: %1</translation>
     </message>
@@ -2783,19 +2781,19 @@ An error, a canceled transfer or a removed request disables the action. Adding t
     </message>
     <message>
       <location filename="../native/window_profiles.cpp" line="105" />
-      <location filename="../native/window.cpp" line="493" />
-      <location filename="../native/window.cpp" line="88" />
+      <location filename="../native/window.cpp" line="482" />
+      <location filename="../native/window.cpp" line="89" />
       <source>Batch completion</source>
       <translation>バッチ完了時</translation>
     </message>
     <message>
       <location filename="../native/window_profiles.cpp" line="113" />
-      <location filename="../native/window.cpp" line="176" />
+      <location filename="../native/window.cpp" line="161" />
       <source>Show transfer progress in KDE</source>
       <translation>KDE の転送進捗メッセージを表示</translation>
     </message>
     <message>
-      <location filename="../native/window.cpp" line="177" />
+      <location filename="../native/window.cpp" line="162" />
       <source>Shows the KDE progress message, including when Gad is hidden.
 Disabling it hides the message without pausing or canceling transfers.</source>
       <translation>Gad が非表示でも KDE の進捗メッセージを表示します。
@@ -2812,32 +2810,32 @@ Disabling it hides the message without pausing or canceling transfers.</source>
       <translation>保存先フォルダーを選択します。</translation>
     </message>
     <message>
-      <location filename="../native/window.cpp" line="73" />
+      <location filename="../native/window.cpp" line="74" />
       <source>Add files copied or cut to the clipboard, using the current destination.</source>
       <translation>クリップボードにコピーまたは切り取ったファイルを現在の保存先に追加します。</translation>
     </message>
     <message>
-      <location filename="../native/window.cpp" line="81" />
+      <location filename="../native/window.cpp" line="82" />
       <source>Configure transfer options, shortcuts, speed limits and completion actions.</source>
       <translation>転送、ショートカット、速度制限、完了時の動作を設定します。</translation>
     </message>
     <message>
-      <location filename="../native/window.cpp" line="456" />
+      <location filename="../native/window.cpp" line="443" />
       <source>Show the version, license and documentation.</source>
       <translation>バージョン、ライセンス、ドキュメントを表示します。</translation>
     </message>
     <message>
-      <location filename="../native/window.cpp" line="459" />
+      <location filename="../native/window.cpp" line="446" />
       <source>View transfer errors, retry failed files or export the report.</source>
       <translation>エラーの確認、失敗したファイルの再試行、レポートの出力を行います。</translation>
     </message>
     <message>
-      <location filename="../native/window.cpp" line="500" />
+      <location filename="../native/window.cpp" line="489" />
       <source>Explain transfer progress and waiting times.</source>
       <translation>転送の進行状況と待機の理由を確認します。</translation>
     </message>
     <message>
-      <location filename="../native/window.cpp" line="421" />
+      <location filename="../native/window.cpp" line="406" />
       <source>Select the file awaiting conflict resolution in the list.</source>
       <translation>競合の解決を待っているファイルを一覧で選択します。</translation>
     </message>
@@ -2872,8 +2870,8 @@ Disabling it hides the message without pausing or canceling transfers.</source>
       <translation>すべての転送が正常に完了した後の動作を選択します。カウントダウン中に取り消せます。</translation>
     </message>
     <message>
-      <location filename="../native/window.cpp" line="498" />
-      <location filename="../native/window.cpp" line="88" />
+      <location filename="../native/window.cpp" line="487" />
+      <location filename="../native/window.cpp" line="89" />
       <source>Exclusions</source>
       <translation>除外</translation>
     </message>
@@ -2881,6 +2879,16 @@ Disabling it hides the message without pausing or canceling transfers.</source>
       <location filename="../native/completion_plan.h" line="10" />
       <source>Clear the list</source>
       <translation>一覧を消去</translation>
+    </message>
+    <message>
+      <location filename="../native/window_errors.cpp" line="90" />
+      <source>“%1” already exists. Replace it?</source>
+      <translation>「%1」は既に存在します。置き換えますか?</translation>
+    </message>
+    <message>
+      <location filename="../native/transfer_diagnostics.h" line="67" />
+      <source>Scanning has been running for %1. If the source no longer responds, cancel this batch so the next ones can start.</source>
+      <translation>スキャンを開始してから %1 経過しています。転送元が応答しない場合は、このバッチをキャンセルすると次のバッチを開始できます。</translation>
     </message>
   </context>
   <context>
@@ -3440,6 +3448,618 @@ Disabling it hides the message without pausing or canceling transfers.</source>
     <message>
       <source>Invalid pause value: expected true or false</source>
       <translation>一時停止の値が無効です。true または false を指定してください。</translation>
+    </message>
+    <message>
+      <source>Unknown command</source>
+      <translation>不明なコマンドです</translation>
+    </message>
+    <message>
+      <source>Missing option</source>
+      <translation>オプションがありません</translation>
+    </message>
+    <message>
+      <source>Invalid transfer type</source>
+      <translation>転送の種類が無効です</translation>
+    </message>
+    <message>
+      <source>Missing or empty destination</source>
+      <translation>転送先がないか空です</translation>
+    </message>
+    <message>
+      <source>Missing sources</source>
+      <translation>転送元がありません</translation>
+    </message>
+    <message>
+      <source>Invalid or empty source</source>
+      <translation>転送元が無効か空です</translation>
+    </message>
+    <message>
+      <source>Invalid source origins</source>
+      <translation>転送元の取得元情報が無効です</translation>
+    </message>
+    <message>
+      <source>Invalid source origin</source>
+      <translation>転送元の取得元が無効です</translation>
+    </message>
+    <message>
+      <source>Invalid destination origin</source>
+      <translation>転送先の取得元が無効です</translation>
+    </message>
+    <message>
+      <source>Invalid source</source>
+      <translation>転送元が無効です</translation>
+    </message>
+    <message>
+      <source>Invalid identifier</source>
+      <translation>識別子が無効です</translation>
+    </message>
+    <message>
+      <source>Missing identifier</source>
+      <translation>識別子がありません</translation>
+    </message>
+    <message>
+      <source>Missing identifiers</source>
+      <translation>識別子がありません</translation>
+    </message>
+    <message>
+      <source>Missing choice</source>
+      <translation>選択がありません</translation>
+    </message>
+    <message>
+      <source>Invalid choice</source>
+      <translation>選択が無効です</translation>
+    </message>
+    <message>
+      <source>Invalid conflict index</source>
+      <translation>競合のインデックスが無効です</translation>
+    </message>
+    <message>
+      <source>File name is not UTF-8: this version does not support it</source>
+      <translation>ファイル名がUTF-8ではありません。このバージョンでは対応していません</translation>
+    </message>
+    <message>
+      <source>Unsupported special file: %1</source>
+      <translation>対応していない特殊ファイル: %1</translation>
+    </message>
+    <message>
+      <source>Source folder kept: %1</source>
+      <translation>転送元フォルダーを保持しました: %1</translation>
+    </message>
+    <message>
+      <source>Source folder %1: %2</source>
+      <translation>転送元フォルダー %1: %2</translation>
+    </message>
+    <message>
+      <source>Parent folder missing</source>
+      <translation>親フォルダーがありません</translation>
+    </message>
+    <message>
+      <source>Destination has no parent folder</source>
+      <translation>転送先に親フォルダーがありません</translation>
+    </message>
+    <message>
+      <source>The source is no longer a regular file</source>
+      <translation>転送元は通常のファイルではなくなりました</translation>
+    </message>
+    <message>
+      <source>MD5 mismatch: source %1, destination %2. The original and the existing destination were kept</source>
+      <translation>MD5が一致しません: 転送元 %1、転送先 %2。元のファイルと既存の転送先を保持しました</translation>
+    </message>
+    <message>
+      <source>A folder cannot be replaced with a file</source>
+      <translation>フォルダーをファイルで置き換えることはできません</translation>
+    </message>
+    <message>
+      <source>Publishing the copy failed (destination kept): %1</source>
+      <translation>コピーを確定できませんでした（転送先は保持）: %1</translation>
+    </message>
+    <message>
+      <source>Copy created; the original was kept because the destination folder could not be synchronized: %1</source>
+      <translation>コピーを作成しました。転送先フォルダーを同期できないため、元のファイルを保持しました: %1</translation>
+    </message>
+    <message>
+      <source>Copy created; the original could not be checked: %1</source>
+      <translation>コピーを作成しました。元のファイルを確認できません: %1</translation>
+    </message>
+    <message>
+      <source>Copy created; the original could not be deleted: %1</source>
+      <translation>コピーを作成しました。元のファイルを削除できません: %1</translation>
+    </message>
+    <message>
+      <source>Could not find an available name for the copy: %1</source>
+      <translation>コピーに使用できる名前が見つかりません: %1</translation>
+    </message>
+    <message>
+      <source>MD5 reading: %1</source>
+      <translation>MD5の読み取り: %1</translation>
+    </message>
+    <message>
+      <source>Unsafe destination folder: %1</source>
+      <translation>安全でない転送先フォルダー: %1</translation>
+    </message>
+    <message>
+      <source>Destination: %1</source>
+      <translation>転送先: %1</translation>
+    </message>
+    <message>
+      <source>Invalid row</source>
+      <translation>行が無効です</translation>
+    </message>
+    <message>
+      <source>Row not found</source>
+      <translation>行が見つかりません</translation>
+    </message>
+    <message>
+      <source>Missing row</source>
+      <translation>行がありません</translation>
+    </message>
+    <message>
+      <source>Source not found for retry: %1</source>
+      <translation>再試行する転送元が見つかりません: %1</translation>
+    </message>
+    <message>
+      <source>Cannot retry %1: %2</source>
+      <translation>%1 を再試行できません: %2</translation>
+    </message>
+    <message>
+      <source>The source type changed for %1. Add this source again as a new operation</source>
+      <translation>%1 の種類が変わりました。この転送元を新しい操作として追加し直してください</translation>
+    </message>
+    <message>
+      <source>Missing parent</source>
+      <translation>親がありません</translation>
+    </message>
+    <message>
+      <source>Source parent missing</source>
+      <translation>転送元の親フォルダーがありません</translation>
+    </message>
+    <message>
+      <source>Move by renaming failed; source kept: %1</source>
+      <translation>名前変更による移動に失敗しました。転送元を保持しました: %1</translation>
+    </message>
+    <message>
+      <source>Folder rename failed; source kept: %1</source>
+      <translation>フォルダー名を変更できませんでした。転送元を保持しました: %1</translation>
+    </message>
+    <message>
+      <source>Moving the folder back failed; result kept: %1</source>
+      <translation>フォルダーを元に戻せませんでした。結果を保持しました: %1</translation>
+    </message>
+    <message>
+      <source>Moving back failed; result kept: %1</source>
+      <translation>元に戻せませんでした。結果を保持しました: %1</translation>
+    </message>
+    <message>
+      <source>Resume not started: %1</source>
+      <translation>再開できませんでした: %1</translation>
+    </message>
+    <message>
+      <source>Journal lock unavailable</source>
+      <translation>記録のロックを取得できません</translation>
+    </message>
+    <message>
+      <source>Restoration interrupted: %1</source>
+      <translation>復元が中断されました: %1</translation>
+    </message>
+    <message>
+      <source>Cleanup incomplete: %1</source>
+      <translation>クリーンアップが完了していません: %1</translation>
+    </message>
+    <message>
+      <source>Gad journal: %1</source>
+      <translation>Gadの記録: %1</translation>
+    </message>
+    <message>
+      <source>the journal is not a regular file</source>
+      <translation>記録が通常のファイルではありません</translation>
+    </message>
+    <message>
+      <source>snapshot missing, incremental journal kept</source>
+      <translation>スナップショットがありません。増分記録は保持されています</translation>
+    </message>
+    <message>
+      <source>duplicate batch identifier</source>
+      <translation>バッチ識別子が重複しています</translation>
+    </message>
+    <message>
+      <source>damaged incremental record</source>
+      <translation>増分記録が破損しています</translation>
+    </message>
+    <message>
+      <source>incorrect journal checksum</source>
+      <translation>記録のチェックサムが正しくありません</translation>
+    </message>
+    <message>
+      <source>sequence exhausted</source>
+      <translation>シーケンスの上限に達しました</translation>
+    </message>
+    <message>
+      <source>gap in the journal sequence</source>
+      <translation>記録のシーケンスが不連続です</translation>
+    </message>
+    <message>
+      <source>invalid journal settings</source>
+      <translation>記録の設定が無効です</translation>
+    </message>
+    <message>
+      <source>invalid batch order</source>
+      <translation>バッチの順序が無効です</translation>
+    </message>
+    <message>
+      <source>unknown or inconsistent journal format</source>
+      <translation>記録の形式が不明か矛盾しています</translation>
+    </message>
+    <message>
+      <source>batch out of order or duplicated</source>
+      <translation>バッチの順序が正しくないか重複しています</translation>
+    </message>
+    <message>
+      <source>delta out of order or duplicated</source>
+      <translation>差分の順序が正しくないか重複しています</translation>
+    </message>
+    <message>
+      <source>delta base missing</source>
+      <translation>差分の基準がありません</translation>
+    </message>
+    <message>
+      <source>incorrect delta base</source>
+      <translation>差分の基準が正しくありません</translation>
+    </message>
+    <message>
+      <source>invalid delta bounds</source>
+      <translation>差分の範囲が無効です</translation>
+    </message>
+    <message>
+      <source>incorrect delta result</source>
+      <translation>差分の結果が正しくありません</translation>
+    </message>
+    <message>
+      <source>rows out of order or duplicated</source>
+      <translation>行の順序が正しくないか重複しています</translation>
+    </message>
+    <message>
+      <source>row base missing</source>
+      <translation>行の基準がありません</translation>
+    </message>
+    <message>
+      <source>row outside the batch</source>
+      <translation>行がバッチの範囲外です</translation>
+    </message>
+    <message>
+      <source>batch missing from the journal</source>
+      <translation>記録にバッチがありません</translation>
+    </message>
+    <message>
+      <source>inconsistent batch identity</source>
+      <translation>バッチの識別情報が矛盾しています</translation>
+    </message>
+    <message>
+      <source>incremental journal modified outside Gad</source>
+      <translation>増分記録がGadの外部で変更されました</translation>
+    </message>
+    <message>
+      <source>previous write uncertain, restart required</source>
+      <translation>前回の書き込みが不確実です。再起動が必要です</translation>
+    </message>
+    <message>
+      <source>the snapshot is not a regular file</source>
+      <translation>スナップショットが通常のファイルではありません</translation>
+    </message>
+    <message>
+      <source>snapshot modified outside Gad</source>
+      <translation>スナップショットがGadの外部で変更されました</translation>
+    </message>
+    <message>
+      <source>journal header missing</source>
+      <translation>記録のヘッダーがありません</translation>
+    </message>
+    <message>
+      <source>folder missing</source>
+      <translation>フォルダーがありません</translation>
+    </message>
+    <message>
+      <source>Owner differs: UID %1 → %2</source>
+      <translation>所有者が異なります: UID %1 → %2</translation>
+    </message>
+    <message>
+      <source>Group differs: GID %1 → %2</source>
+      <translation>グループが異なります: GID %1 → %2</translation>
+    </message>
+    <message>
+      <source>Permissions differ: %1 → %2</source>
+      <translation>アクセス権が異なります: %1 → %2</translation>
+    </message>
+    <message>
+      <source>Source properties: %1</source>
+      <translation>転送元のプロパティ: %1</translation>
+    </message>
+    <message>
+      <source>Destination properties: %1</source>
+      <translation>転送先のプロパティ: %1</translation>
+    </message>
+    <message>
+      <source>Source ACLs/attributes could not be checked: %1</source>
+      <translation>転送元のACL/属性を確認できません: %1</translation>
+    </message>
+    <message>
+      <source>Destination ACLs/attributes could not be checked: %1</source>
+      <translation>転送先のACL/属性を確認できません: %1</translation>
+    </message>
+    <message>
+      <source>Batch not found; refresh the list</source>
+      <translation>バッチが見つかりません。一覧を更新してください</translation>
+    </message>
+    <message>
+      <source>Missing requests</source>
+      <translation>要求がありません</translation>
+    </message>
+    <message>
+      <source>Request not found</source>
+      <translation>要求が見つかりません</translation>
+    </message>
+    <message>
+      <source>Waiting for reconnection: %1</source>
+      <translation>再接続を待っています: %1</translation>
+    </message>
+    <message>
+      <source>Reconnection: %1</source>
+      <translation>再接続: %1</translation>
+    </message>
+    <message>
+      <source>The expected volume is not available yet</source>
+      <translation>必要なボリュームがまだ利用できません</translation>
+    </message>
+    <message>
+      <source>Resume journal missing</source>
+      <translation>再開用の記録がありません</translation>
+    </message>
+    <message>
+      <source>Resume point missing</source>
+      <translation>再開位置がありません</translation>
+    </message>
+    <message>
+      <source>Partial file missing</source>
+      <translation>部分ファイルがありません</translation>
+    </message>
+    <message>
+      <source>Invalid resume fingerprint</source>
+      <translation>再開用のフィンガープリントが無効です</translation>
+    </message>
+    <message>
+      <source>Saving the resume point: %1</source>
+      <translation>再開位置の保存: %1</translation>
+    </message>
+    <message>
+      <source>Partial file unavailable: %1</source>
+      <translation>部分ファイルを利用できません: %1</translation>
+    </message>
+    <message>
+      <source>Resume source unavailable: %1</source>
+      <translation>再開する転送元を利用できません: %1</translation>
+    </message>
+    <message>
+      <source>This batch has no compatible resume journal</source>
+      <translation>このバッチには互換性のある再開用の記録がありません</translation>
+    </message>
+    <message>
+      <source>The target row no longer exists</source>
+      <translation>対象の行はもう存在しません</translation>
+    </message>
+    <message>
+      <source>Destination has no parent</source>
+      <translation>転送先に親がありません</translation>
+    </message>
+    <message>
+      <source>A parent of the destination is not a folder</source>
+      <translation>転送先の親がフォルダーではありません</translation>
+    </message>
+    <message>
+      <source>No accessible parent of the destination</source>
+      <translation>アクセス可能な転送先の親フォルダーがありません</translation>
+    </message>
+    <message>
+      <source>Free space could not be checked for %1: %2. The transfer continues without a complete estimate.</source>
+      <translation>%1 の空き容量を確認できません: %2。完全な見積もりなしで転送を続行します。</translation>
+    </message>
+    <message>
+      <source>Incomplete queue estimate for %1: %2</source>
+      <translation>%1 のキュー見積もりが不完全です: %2</translation>
+    </message>
+    <message>
+      <source>Not enough space on %1: the queue needs %2 bytes, %3 bytes are available. Replaced files are kept for restoration. Free some space, then retry the batch.</source>
+      <translation>%1 の空き容量が不足しています。キューに必要な容量は %2 バイト、空き容量は %3 バイトです。置き換えたファイルは復元用に保持されます。空き容量を増やしてからバッチを再試行してください。</translation>
+    </message>
+    <message>
+      <source>%1 other destinations could not be checked</source>
+      <translation>ほかに %1 件の転送先を確認できません</translation>
+    </message>
+    <message>
+      <source>Batch not found</source>
+      <translation>バッチが見つかりません</translation>
+    </message>
+    <message>
+      <source>Folder moved or replaced, kept: %1</source>
+      <translation>フォルダーが移動または置換されたため保持しました: %1</translation>
+    </message>
+    <message>
+      <source>The original volume is not available at %1. Mount it again before restoring</source>
+      <translation>元のボリュームが %1 にありません。復元する前に再度マウントしてください</translation>
+    </message>
+    <message>
+      <source>Transfer volume not found</source>
+      <translation>転送のボリュームが見つかりません</translation>
+    </message>
+    <message>
+      <source>Item modified or replaced, kept: %1</source>
+      <translation>項目が変更または置換されたため保持しました: %1</translation>
+    </message>
+    <message>
+      <source>Fast-move result modified, or rename interrupted before the journal was saved; kept: %1</source>
+      <translation>高速移動の結果が変更されたか、記録の保存前に名前変更が中断されたため保持しました: %1</translation>
+    </message>
+    <message>
+      <source>Contents modified, kept: %1</source>
+      <translation>内容が変更されたため保持しました: %1</translation>
+    </message>
+    <message>
+      <source>Destination modified since the transfer, kept: %1</source>
+      <translation>転送後に転送先が変更されたため保持しました: %1</translation>
+    </message>
+    <message>
+      <source>Incomplete replacement journal</source>
+      <translation>置き換えの記録が不完全です</translation>
+    </message>
+    <message>
+      <source>Backup of the replaced file is missing; destination kept: %1</source>
+      <translation>置き換えたファイルのバックアップがありません。転送先を保持しました: %1</translation>
+    </message>
+    <message>
+      <source>Source folder recreated by another action: %1</source>
+      <translation>転送元フォルダーが別の操作で再作成されました: %1</translation>
+    </message>
+    <message>
+      <source>The source was recreated or modified, kept: %1</source>
+      <translation>転送元が再作成または変更されたため保持しました: %1</translation>
+    </message>
+    <message>
+      <source>The copy to move back to its source is missing: %1</source>
+      <translation>転送元に戻すコピーがありません: %1</translation>
+    </message>
+    <message>
+      <source>Existing source kept: %1</source>
+      <translation>既存の転送元を保持しました: %1</translation>
+    </message>
+    <message>
+      <source>Original not restored: %1</source>
+      <translation>元のファイルを復元できませんでした: %1</translation>
+    </message>
+    <message>
+      <source>Backup has no fingerprint</source>
+      <translation>バックアップにフィンガープリントがありません</translation>
+    </message>
+    <message>
+      <source>Backup kept; restoration failed: %1</source>
+      <translation>バックアップを保持しました。復元できませんでした: %1</translation>
+    </message>
+    <message>
+      <source>Folder kept (it may contain new files): %1</source>
+      <translation>フォルダーを保持しました（新しいファイルが含まれている可能性があります）: %1</translation>
+    </message>
+    <message>
+      <source>The previous file could not be put back, backup kept: %1</source>
+      <translation>以前のファイルを戻せませんでした。バックアップを保持しました: %1</translation>
+    </message>
+    <message>
+      <source>The source and the destination are identical</source>
+      <translation>転送元と転送先が同じです</translation>
+    </message>
+    <message>
+      <source>Source folder missing</source>
+      <translation>転送元フォルダーがありません</translation>
+    </message>
+    <message>
+      <source>Unsafe source parent</source>
+      <translation>転送元の親フォルダーが安全ではありません</translation>
+    </message>
+    <message>
+      <source>Incomplete tree metadata</source>
+      <translation>ツリーのメタデータが不完全です</translation>
+    </message>
+    <message>
+      <source>Invalid destination filename</source>
+      <translation>転送先のファイル名が無効です</translation>
+    </message>
+    <message>
+      <source>Invalid preparation option</source>
+      <translation>準備オプションが無効です</translation>
+    </message>
+    <message>
+      <source>Invalid prepared transfer identifier</source>
+      <translation>準備済み転送の識別子が無効です</translation>
+    </message>
+    <message>
+      <source>Prepared transfer no longer exists</source>
+      <translation>準備済みの転送はもう存在しません</translation>
+    </message>
+    <message>
+      <source>No prepared transfers selected</source>
+      <translation>準備済みの転送が選択されていません</translation>
+    </message>
+    <message>
+      <source>Wait for file preparation to finish before starting</source>
+      <translation>開始する前にファイルの準備が完了するまでお待ちください</translation>
+    </message>
+    <message>
+      <source>File preparation was interrupted. Add the sources again.</source>
+      <translation>ファイルの準備が中断されました。転送元を追加し直してください。</translation>
+    </message>
+    <message>
+      <source>Invalid simulation destination</source>
+      <translation>シミュレーションの転送先が無効です</translation>
+    </message>
+    <message>
+      <source>Invalid simulation identifier</source>
+      <translation>シミュレーションの識別子が無効です</translation>
+    </message>
+    <message>
+      <source>Simulation identifier exhausted</source>
+      <translation>シミュレーションの識別子を使い切りました</translation>
+    </message>
+    <message>
+      <source>Simulation canceled</source>
+      <translation>シミュレーションをキャンセルしました</translation>
+    </message>
+    <message>
+      <source>Simulation contains too many items (maximum 200000)</source>
+      <translation>シミュレーションの項目が多すぎます（最大200000）</translation>
+    </message>
+    <message>
+      <source>Too many simulations are running</source>
+      <translation>実行中のシミュレーションが多すぎます</translation>
+    </message>
+    <message>
+      <source>Invalid transfer mode</source>
+      <translation>転送モードが無効です</translation>
+    </message>
+    <message>
+      <source>Missing destination</source>
+      <translation>転送先がありません</translation>
+    </message>
+    <message>
+      <source>Cannot publish a nonempty folder without atomic no-replace rename</source>
+      <translation>置換なしのアトミックな名前変更に対応していないため、空でないフォルダーを確定できません</translation>
+    </message>
+    <message>
+      <source>Unsupported publication source</source>
+      <translation>確定する項目の種類に対応していません</translation>
+    </message>
+    <message>
+      <source>Publication source changed; files kept</source>
+      <translation>確定する項目が変更されました。ファイルは保持されています</translation>
+    </message>
+    <message>
+      <source>Publication changed while saving its journal; files kept</source>
+      <translation>記録の保存中に確定結果が変更されました。ファイルは保持されています</translation>
+    </message>
+    <message>
+      <source>Invalid exclusion rules: %1</source>
+      <translation>除外ルールが無効です: %1</translation>
+    </message>
+    <message>
+      <source>%1: missing at destination</source>
+      <translation>%1: 転送先にありません</translation>
+    </message>
+    <message>
+      <source>%1: additional at destination</source>
+      <translation>%1: 転送先にのみあります</translation>
+    </message>
+    <message>
+      <source>%1: different</source>
+      <translation>%1: 異なります</translation>
+    </message>
+    <message>
+      <source>Extended attribute “%1”</source>
+      <translation>拡張属性「%1」</translation>
     </message>
   </context>
 </TS>

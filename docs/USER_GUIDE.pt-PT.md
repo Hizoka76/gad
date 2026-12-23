@@ -1,10 +1,10 @@
 # Gad — Guia do utilizador {#gad-user-guide}
 
-**Gestionnaire Avancé de Duplication · Versão 0.4.0**
+**Gestionnaire Avancé de Duplication · Versão 0.5.0**
 
 **Gad, il copie.**
 
-Edição em português, atualizada a 8 de novembro de 2026.
+Edição em português, atualizada a 23 de dezembro de 2026.
 
 [Início rápido](QUICK_START.pt-PT.md) · [Francês](GUIDE_UTILISATEUR.md) · [Todas as edições](README.pt-PT.md)
 
@@ -78,7 +78,7 @@ As [versões do GitHub](https://github.com/Hizoka76/gad/releases/latest) disponi
 
 #### Pacote Debian `.deb`
 
-Transfira o pacote para a sua arquitetura e instale-o com o APT para resolver as dependências disponíveis nos seus repositórios:
+Transfira o pacote **amd64** (PC Intel ou AMD de 64 bits, a única arquitetura suportada) e instale-o com o APT para resolver as dependências disponíveis nos seus repositórios:
 
 ```sh
 sudo apt install ./gad_VERSION_amd64.deb
@@ -257,7 +257,7 @@ Um destino diferente ou uma alteração de cópia versus movimentação permanec
 
 Gad valida todas as raízes e verifica o pedido antes de copiar qualquer um dos seus ficheiros. A preparação pode levar algum tempo numa partilha de telefone ou de rede. Uma falha é reportada em vez de iniciar silenciosamente apenas a parte que foi verificada com êxito.
 
-Os ficheiros e caminhos especiais fora do contrato UTF-8 compatível são rejeitados. Um link simbólico de origem é copiado como um link, incluindo um link quebrado; Gad não o percorre como uma pasta de origem.
+Os ficheiros especiais, os nomes que não são UTF-8 e os itens ilegíveis tornam-se linhas de erro; o resto do pedido é transferido. Corrigida a causa, tente de novo a linha: o Gad volta a analisar o item, incluindo o conteúdo de uma pasta. Uma ligação simbólica de origem é copiada como ligação, mesmo que esteja quebrada; o Gad não a percorre como pasta de origem. Do mesmo modo, uma origem desaparecida ou substituída só deixa em erro a sua própria linha ao retomar ou tentar de novo.
 
 ## Excluir itens das transferências {#excluding-items-from-transfers}
 
@@ -376,7 +376,7 @@ As prioridades são salvas. O processamento seguinte não interrompe o ficheiro 
 
 O **Colocar tudo em pausa** pausa a fila e muda para o **Retomar fila** (Resuma a fila). Os ficheiros completados mantêm o seu estado. O menu de contexto pode pausar ou retomar os pedidos ou itens seleccionados. A pausa de um pedido permite que outros pedidos admissíveis avancem.
 
-Uma pausa faz efeito num ponto de controlo em vez de interromper forçadamente uma chamada activa do sistema. Um currículo seleccionado remove a pausa global para que a selecção possa prosseguir; as pausas pertencentes a outras requisições permanecem em vigor.
+Uma pausa faz efeito num ponto de controlo em vez de interromper forçadamente uma chamada activa do sistema. Se toda a fila estiver em pausa, retomar no menu de contexto faz avançar **apenas as linhas selecionadas**: o resto continua à espera. Um ficheiro suspenso a meio da cópia cede o lugar e mantém os bytes já copiados; para um serviço remoto sem ponto de retoma, recomeça do início. Reativar linhas canceladas segue a mesma regra.
 
 O cancelamento está disponível durante uma pausa. Um desfazer explicitamente solicitado também pode ser executado enquanto a cópia normal é globalmente pausada. O controle de pausa no Plasma e no menu da bandeja permanece sincronizado com a janela principal.
 
@@ -404,7 +404,7 @@ Um painel de conflito mostra o nome do ficheiro, o caminho selecionável, o tama
 | **Manter ambos** | Mantenha o ficheiro existente e escolha um nome de cópia disponível para o novo resultado. |
 | **Substituir ficheiro existente** | Substitua-o, retendo o antigo destino em privado para desfazer. |
 
-A caixa de seleção aplica a decisão a conflitos posteriores **nesse pedido**. Ele reinicia quando você muda o conflito exibido. Com vários conflitos, use o seletor para escolher qual inspecionar. Um novo conflito não muda silenciosamente o item que você está decidindo.
+Um conflito não retém os outros ficheiros: o Gad põe a linha de lado, continua com o resto do pedido e da fila, e aguarda a sua resposta. Só esperam também os pedidos posteriores que usam os mesmos caminhos. A caixa de seleção aplica a decisão a todos os conflitos **desse pedido**, presentes e futuros. É reposta quando muda o conflito apresentado. Com vários conflitos, use o seletor para escolher qual examinar; mostra os primeiros 200, enquanto o título os conta todos. Um novo conflito não muda silenciosamente o item sobre o qual está a decidir.
 
 O **Mostrar ficheiro na lista** localiza a linha bloqueada, incluindo quando um filtro a escondeu. Um ficheiro que ocupa um caminho de pasta necessário, ou um link simbólico inseguro nesse caminho, pode produzir um erro em vez de uma substituição automática de pastas.
 
@@ -504,7 +504,7 @@ MD5 verifica a consistência deste caminho de transferência. Não é uma garant
 
 O **Verificar propriedades** compara o proprietário, grupo, bits de permissão, ACLs POSIX e atributos estendidos expostos. Ele distingue as diferenças conhecidas das verificações não disponíveis. Os valores dos atributos não estão incluídos em relatórios salvos; o relatório lista diferenças e verificações não disponíveis. As datas de modificação estão fora desta comparação.
 
-Cópias comuns preservam permissões básicas e tempo de modificação onde suportadas; elas não ganham a preservação do proprietário, ACL ou xattr de nível de backup simplesmente porque esta caixa está habilitada.
+As cópias comuns preservam, quando suportado, as permissões básicas, as datas de modificação (também das pastas) e os atributos de utilizador, como as etiquetas, classificações e comentários do Dolphin; os proprietários, as ACL e os atributos de sistema não são reproduzidos, mesmo com esta caixa ativada.
 
 Para uma cópia, um descompasso de propriedade poderá deixar o resultado copiado com sucesso com um aviso. Para uma jogada de cópia e remoção, uma verificação falhada antes da publicação preservar o destino original e anterior; uma verificação falhada após a publicação mantém o original e um diário para o resultado criado. Uma mudança rápida de nome já moveu o objeto, de modo que um aviso posterior não reivindica que o código-fonte ainda exista.
 
@@ -512,9 +512,9 @@ A opção é lembrada e capturada por nova solicitação. Os relatórios estão 
 
 ## Verificar o espaço disponível {#checking-available-space}
 
-O **Verificar espaço disponível** estima o armazenamento restante exigido pelas solicitações analisadas, incluindo cópias em fila e pausa que compartilham um volume. Os volumes separados são calculados independentemente.
+O **Verificar espaço disponível** estima o espaço de que um pedido ainda precisa, juntamente com os pedidos à sua frente e o que já está em curso no mesmo volume. Um pedido mais abaixo na fila, ou uma linha em pausa, não o bloqueia: é verificado quando chega a sua vez. Os volumes separados são calculados independentemente.
 
-Destinos antigos e backups de desfazer já ocupam espaço e não são tratados como capacidade livre durante a substituição. Os temporários de currículos alocados reconhecidos não são contados duas vezes. Arredondamento de alocação em bloco é considerado. Uma mudança de nome rápida comprovada não requer uma segunda cópia completa dos dados.
+Destinos antigos e backups de desfazer já ocupam espaço e não são tratados como capacidade livre durante a substituição. Os temporários de currículos alocados reconhecidos não são contados duas vezes. Arredondamento de alocação em bloco é considerado. Uma mudança de nome rápida comprovada não requer uma segunda cópia completa dos dados. De um ficheiro esparso num disco local só são contadas as zonas que contêm dados.
 
 O espaço insuficiente conhecido impede que essa solicitação seja iniciada. **Se a capacidade não puder ser estimada, Gad avisa e continua** em vez de bloquear indefinidamente. O aviso pode permanecer visível após o sucesso. Esta é uma estimativa, não uma reserva de espaço em disco: outro programa pode consumir espaço depois, e as adições posteriores devem ser consideradas separadamente.
 
@@ -618,7 +618,7 @@ Para diagnósticos, registre a versão Sobre, cópia versus movimento, texto de 
 
 ## Limites e boas práticas {#limits-and-good-practices}
 
-Gad gerencia transferências e desfazer baseado em diário; ele não fornece a propriedade completa de um sistema de backup, ACL, xattr, hard-link, ou garantias de ficheiro esparso. Cópias comuns não preservam relações de link rígido ou alocação esparsa. Um renome comprovado retém o objeto existente em vez disso.
+Gad gerencia transferências e desfazer baseado em diário; ele não fornece a propriedade completa de um sistema de backup, ACL, xattr, hard-link, ou garantias de ficheiro esparso. Cópias comuns não preservam relações de link rígido. As zonas vazias de um ficheiro esparso, como uma imagem de disco, continuam por alocar num disco local. Uma cópia retira as permissões setuid e setgid de um programa; uma deslocação só as mantém se o proprietário e o grupo não mudarem. Um renome comprovado retém o objeto existente em vez disso.
 
 O MD5 adiciona verificações de conteúdo independentes, mas não é proteção contra colisões deliberadamente construídas. Um grupo de cópias de ficheiros não é uma transação atômica. As modificações simultâneas por outros programas e o comportamento de sincronização de sistemas de ficheiros ainda importam.
 
@@ -646,7 +646,7 @@ Esta opção está desactivada por omissão, salva e capturada para novas solici
 
 Para **Ctrl+V**, inicie **Konqueror com Gad** do menu de aplicação ou execute `gad-konqueror`. Este lançador carrega um plugin apenas em Konqueror. Pastas de ficheiros vão para Gad usando a pasta de visualização ativa; colar texto na barra de endereço e campos de entrada permanece nativo. **Shift + Inserir** mantém a pasta KIO habitual. Destinos remotos suportados permanecem disponíveis.
 
-O plugin também expõe a pasta ativa ao **Colar na pasta aberta com Gad**, sem depender de títulos de janelas ou seleções antigas. O lançador padrão Konqueror é preservado. A integração Ctrl+V é validada com Konqueror 26.08 (Qt 6). Se o Konqueror for instalado após o Gad, reexecute o `python3 scripts/install.py` para construir o seu plugin.
+O plugin também expõe a pasta ativa ao **Colar na pasta aberta com Gad**, sem depender de títulos de janelas ou seleções antigas. O lançador padrão Konqueror é preservado. A integração Ctrl+V é validada com Konqueror 26.08 (Qt 6). O plugin só é compilado numa instalação a partir do código-fonte: o pacote `.deb` não o inclui e as definições ocultam então as suas opções. Se o Konqueror for instalado após o Gad, reexecute o `python3 scripts/install.py` para construir o seu plugin.
 
 ### Documentação na caixa Sobre {#about-documentation}
 

@@ -11,7 +11,11 @@ unsafe extern "C" {
 /// Une entrée terminée ou à replanifier avec les réservations d’une copie ordinaire.
 #[derive(Debug, PartialEq)]
 pub(super) enum EntryOutcome {
+    /// Suspendue par la pause générale, la ligne rend sa place à une ligne reprise seule.
+    Yielded,
     Complete,
+    /// La ligne attend une décision de l’utilisateur ; les suivantes avancent sans elle.
+    Undecided,
     /// Toutes les entrées jusqu’à cet indice exclusif ont été déplacées atomiquement.
     TreeComplete(usize),
     Requeue,
@@ -579,6 +583,24 @@ fn compact_paths(paths: std::collections::BTreeSet<PathBuf>) -> Vec<PathBuf> {
     compact
 }
 
+/// `reserved` sort toujours de `compact_paths`, donc triée : la parcourir en entier pour chaque
+/// fichier rendait quadratique la copie de nombreux fichiers sélectionnés un à un.
+fn covered(reserved: &[PathBuf], path: &Path) -> bool {
+    path.ancestors().any(|parent| {
+        reserved
+            .binary_search_by(|known| known.as_path().cmp(parent))
+            .is_ok()
+    })
+}
+/// Vrai si l’un des chemins réservés contient `path` ou se trouve dedans.
+pub(super) fn overlaps(reserved: &[PathBuf], path: &Path) -> bool {
+    let next = reserved.partition_point(|known| known.as_path() < path);
+    covered(reserved, path)
+        || reserved
+            .get(next)
+            .is_some_and(|known| known.starts_with(path))
+}
+
 /// Traduit les racines et sous-montages en clés internes communes aux alias bind.
 fn paths_reservations(paths: impl Iterator<Item = PathBuf>) -> Option<Vec<PathBuf>> {
     let mounts = parse_mounts(&fs::read_to_string("/proc/self/mountinfo").ok()?);
@@ -603,7 +625,7 @@ fn paths_reservations(paths: impl Iterator<Item = PathBuf>) -> Option<Vec<PathBu
 /// Synchronise les deux noms, même si les fichiers n’ont pas changé de support.
 pub(super) fn sync_names(source: &Path, destination: &Path) -> Result<(), String> {
     for path in [source, destination] {
-        fs::File::open(path.parent().ok_or("Parent absent")?)
+        fs::File::open(path.parent().ok_or("Missing parent")?)
             .and_then(|parent| parent.sync_all())
             .map_err(|error| error.to_string())?;
     }
@@ -642,25 +664,26 @@ impl Engine {
                 .any(|active| {
                     let other = state.jobs.iter().find(|job| job.id == *active);
                     match (added.as_ref(), other.and_then(|job| job.paths.as_ref())) {
-                        (Some(added), Some(paths)) => added
-                            .iter()
-                            .any(|a| paths.iter().any(|b| a.starts_with(b) || b.starts_with(a))),
+                        (Some(added), Some(paths)) => {
+                            added.iter().any(|path| overlaps(paths, path))
+                        }
                         _ => true,
                     }
                 });
             if !blocked {
                 let job = state.jobs.iter_mut().find(|job| job.id == id).unwrap();
-                job.paths = added.as_ref().map(|added| {
-                    compact_paths(
-                        job.paths
-                            .as_ref()
-                            .unwrap()
-                            .iter()
-                            .chain(added)
-                            .cloned()
-                            .collect(),
-                    )
-                });
+                let reserved = job.paths.as_deref().unwrap_or_default();
+                // Cas usuel : l’analyse a déjà réservé cette destination ou l’un de ses parents.
+                if added
+                    .as_ref()
+                    .is_some_and(|added| added.iter().all(|path| covered(reserved, path)))
+                {
+                    return Ok(());
+                }
+                let paths = added
+                    .as_ref()
+                    .map(|added| compact_paths(reserved.iter().chain(added).cloned().collect()));
+                job.set_paths(paths);
                 return Ok(());
             }
             state = self.shared.wake.wait(state).unwrap();
@@ -694,7 +717,7 @@ impl Engine {
         entry: &Entry,
         rename: impl FnOnce(&Path, &Path) -> std::io::Result<()>,
     ) -> Result<EntryOutcome, String> {
-        self.checkpoint_entry(id, index)?;
+        self.checkpoint_or_yield(id, index)?;
         safe_parents(&entry.source)?;
         safe_parents(&entry.destination)?;
         if !eligible(std::slice::from_ref(entry), true, false) {
@@ -735,10 +758,10 @@ impl Engine {
                         ctime: None,
                     }],
                 )?;
-                self.update(id, |job| {
-                    job.entries[index].size = if entry.kind == "file" { meta.len() } else { 0 };
-                    job.entries[index].copied = job.entries[index].size;
-                    job.entries[index].state = TransferState::Done;
+                self.update_entry(id, index, |current| {
+                    current.size = if entry.kind == "file" { meta.len() } else { 0 };
+                    current.copied = current.size;
+                    current.state = TransferState::Done;
                 });
                 self.save()?;
                 Ok(EntryOutcome::Complete)
@@ -751,9 +774,7 @@ impl Engine {
                 self.update(id, |job| job.entries[index].undo = None);
                 self.requeue_move(id, index)
             }
-            Err(error) => Err(format!(
-                "Déplacement par renommage impossible ; source conservée : {error}"
-            )),
+            Err(error) => Err(format!("Move by renaming failed; source kept: {error}")),
         }
     }
 
@@ -812,6 +833,31 @@ impl Engine {
 #[cfg(test)]
 mod tests {
     use super::*;
+    #[test]
+    /// La recherche dichotomique répond comme la comparaison de tous les chemins.
+    fn sorted_reservations_match_the_pairwise_comparison() {
+        let names = [
+            "/a", "/a/b", "/a/b/c", "/a.b", "/a-b/c", "/ab", "/d/e", "/d", "/",
+        ];
+        for mask in 0..1usize << names.len() {
+            let reserved = compact_paths(
+                (0..names.len())
+                    .filter(|bit| mask >> bit & 1 == 1)
+                    .map(|bit| names[bit].into())
+                    .collect(),
+            );
+            for path in names.map(Path::new) {
+                let inside = reserved.iter().any(|known| path.starts_with(known));
+                let around = reserved.iter().any(|known| known.starts_with(path));
+                assert_eq!(covered(&reserved, path), inside, "{reserved:?} {path:?}");
+                assert_eq!(
+                    overlaps(&reserved, path),
+                    inside || around,
+                    "{reserved:?} {path:?}"
+                );
+            }
+        }
+    }
 
     #[test]
     fn statx_mount_probe_matches_descriptor_and_has_a_safe_fallback() {

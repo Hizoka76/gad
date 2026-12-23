@@ -17,7 +17,7 @@ Gad bringt Dateikopien und -verschiebungen in ein natives KDE Plasma-Fenster. Se
 - Lokale und entfernte Quellen und Ziele über KIO Fuse: KDE Connect, FTP, SFTP und SMB.
 
 
-**0.4.0** — Wählen Sie Ziel und Optionen und fügen Sie Dateien in Gad hinzu. Wenn nichts läuft, prüfen Sie die Liste und klicken Sie auf **Starten**. Externes Einfügen aus dem Dateimanager startet automatisch; während einer Übertragung werden neue Aufträge eingereiht. **Strg+C** kopiert, **Strg+X** verschiebt. Ziehen und Ablegen bereitet immer eine Kopie vor.
+**0.5.0** — Wählen Sie Ziel und Optionen und fügen Sie Dateien in Gad hinzu. Wenn nichts läuft, prüfen Sie die Liste und klicken Sie auf **Starten**. Externes Einfügen aus dem Dateimanager startet automatisch; während einer Übertragung werden neue Aufträge eingereiht. **Strg+C** kopiert, **Strg+X** verschiebt. Ziehen und Ablegen bereitet immer eine Kopie vor.
 
 ## Dokumentation {#documentation}
 
@@ -51,7 +51,7 @@ Die [GitHub-Releases](https://github.com/Hizoka76/gad/releases/latest) bieten me
 
 #### Debian-Paket `.deb`
 
-Laden Sie das Paket für Ihre Architektur herunter und installieren Sie es mit APT, um verfügbare Abhängigkeiten aus Ihren Paketquellen aufzulösen:
+Laden Sie das **amd64**-Paket (64-Bit-PC mit Intel oder AMD, die einzige unterstützte Architektur) herunter und installieren Sie es mit APT, um verfügbare Abhängigkeiten aus Ihren Paketquellen aufzulösen:
 
 ```sh
 sudo apt install ./gad_VERSION_amd64.deb

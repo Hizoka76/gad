@@ -1,3 +1,22 @@
+gad (0.5.0-0~resolute) resolute; urgency=medium
+
+  * Ne plus figer la fenêtre ni le disque sur les lots de plusieurs milliers de fichiers.
+  * Un fichier en erreur, en conflit ou disparu ne bloque plus le reste de son lot.
+  * Reprendre une ligne d'une file en pause ne reprend que cette ligne.
+  * Fiabiliser la reprise après un arrêt brutal, la restauration et la reconnexion.
+  * Conserver les fichiers creux, les étiquettes et les dates des dossiers.
+  * Contrôler l'espace disque dans l'ordre de la file.
+  * Traduire les messages du moteur dans les six langues.
+  * Keep the window and disk responsive with batches of several thousand files.
+  * A failed, conflicting or missing file no longer blocks the rest of its batch.
+  * Resuming one row of a paused queue resumes only that row.
+  * Harden resume after a crash, restoration and device reconnection.
+  * Preserve sparse files, folder tags and folder dates.
+  * Check disk space in queue order.
+  * Translate engine messages in all six languages.
+
+ -- Terence Belleguic <hizo@free.fr>  Wed, 23 Dec 2026 21:38:22 +0100
+
 gad (0.4.0b-0~resolute) resolute; urgency=medium
 
   * Effacer les lots terminés même si leur clé ou volume a été retiré.

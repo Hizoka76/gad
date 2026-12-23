@@ -50,6 +50,9 @@ def configure(enabled, binary):
         raise ValueError('Gad executable must have an absolute path without %.')
     for path in paths:
         original = path.read_bytes() if path.exists() else None
+        # Un réglage supprimé depuis n’a rien à restaurer : ne pas recréer son fichier.
+        if not enabled and original is None:
+            continue
         is_user = path == user
         doc = document(path, '<KrusaderUserActions/>' if is_user else '<gui name="krusader"/>')
         if doc.documentElement.tagName != ('KrusaderUserActions' if is_user else 'gui'):

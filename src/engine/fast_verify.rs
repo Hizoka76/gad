@@ -41,11 +41,13 @@ impl Engine {
             .ok_or("Fast-move verification failed; moved result kept.")?;
         let range = start..start + expected.len();
         self.update(id, |job| {
-            for entry in &mut job.entries[range.clone()] {
-                entry.fast_move_check = Some(Report {
-                    status: "checking".into(),
-                    path: None,
-                });
+            for index in range.clone() {
+                if let Some(entry) = job.entry_mut(index) {
+                    entry.fast_move_check = Some(Report {
+                        status: "checking".into(),
+                        path: None,
+                    });
+                }
             }
         });
         let mut checked_path = root.entry.destination.clone();
@@ -61,8 +63,7 @@ impl Engine {
             }
             let by_path = expected
                 .iter()
-                .enumerate()
-                .map(|(offset, item)| (item.entry.destination.as_path(), (offset, item)))
+                .map(|item| (item.entry.destination.as_path(), item))
                 .collect::<BTreeMap<_, _>>();
             if by_path.len() != expected.len() {
                 return Err("Fast-move verification failed; moved result kept.".into());
@@ -71,10 +72,11 @@ impl Engine {
             let mut seen = HashSet::new();
             while let Some(path) = pending.pop() {
                 checked_path = path.clone();
-                let Some((offset, item)) = by_path.get(path.as_path()) else {
+                let Some(item) = by_path.get(path.as_path()) else {
                     return Err("Fast-move verification failed; moved result kept.".into());
                 };
-                self.checkpoint_entry(id, start + offset)?;
+                // Le bloc est déjà en place : annuler un seul de ses fichiers ne change plus son résultat.
+                self.checkpoint_entry(id, start)?;
                 safe_parents(&path)?;
                 let meta = fs::symlink_metadata(&path)
                     .map_err(|_| "Fast-move verification failed; moved result kept.")?;
@@ -116,8 +118,10 @@ impl Engine {
             path: result.as_ref().err().map(|_| checked_path),
         };
         self.update(id, |job| {
-            for entry in &mut job.entries[range] {
-                entry.fast_move_check = Some(report.clone());
+            for index in range {
+                if let Some(entry) = job.entry_mut(index) {
+                    entry.fast_move_check = Some(report.clone());
+                }
             }
         });
         self.save()?;

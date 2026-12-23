@@ -36,8 +36,15 @@ pub(super) struct TrackedJob {
     full_revision: u64,
     #[serde(skip)]
     rate_revision: u64,
+    /// État et ordre de lancement du lot, modifiés sans toucher à ses lignes.
+    #[serde(skip)]
+    progress_revision: u64,
+    /// Dernière modification de chaque ligne, compteurs compris.
     #[serde(skip)]
     entry_revisions: std::collections::HashMap<usize, u64>,
+    /// Lignes dont un champ autre qu’un compteur a changé : elles sont diffusées en entier.
+    #[serde(skip)]
+    entry_contents: std::collections::HashMap<usize, u64>,
 }
 impl From<Job> for TrackedJob {
     fn from(job: Job) -> Self {
@@ -47,7 +54,9 @@ impl From<Job> for TrackedJob {
             revision,
             full_revision: revision,
             rate_revision: 0,
+            progress_revision: 0,
             entry_revisions: Default::default(),
+            entry_contents: Default::default(),
         }
     }
 }
@@ -62,6 +71,7 @@ impl std::ops::DerefMut for TrackedJob {
         self.revision = touch();
         self.full_revision = self.revision;
         self.entry_revisions.clear();
+        self.entry_contents.clear();
         &mut self.job
     }
 }
@@ -78,6 +88,77 @@ impl TrackedJob {
             self.entry_revisions.insert(index, self.revision);
         }
     }
+    fn touch_entry(&mut self, index: usize) {
+        self.revision = touch();
+        self.entry_revisions.insert(index, self.revision);
+        self.entry_contents.insert(index, self.revision);
+    }
+    /// Accès à une seule ligne : le journal et l’interface ne relisent pas les autres.
+    /// Passer par `DerefMut` marquerait le lot entier, soit un coût quadratique par fichier copié.
+    pub(super) fn entry_mut(&mut self, index: usize) -> Option<&mut Entry> {
+        if index >= self.job.entries.len() {
+            return None;
+        }
+        self.touch_entry(index);
+        self.job.entries.get_mut(index)
+    }
+    /// Recalcule les dossiers et ne marque que ceux dont l’état change.
+    pub(super) fn finish_directories(&mut self) {
+        for index in directories::finish(&mut self.job) {
+            self.touch_entry(index);
+        }
+    }
+    /// Une ligne terminée ne garde pas sa réponse, volatile, pour un essai suivant.
+    pub(super) fn forget_resolution(&mut self, index: usize) {
+        self.job.resolutions.remove(&index);
+    }
+    /// L’état du lot change à chaque branche ; ses lignes restent valides.
+    pub(super) fn set_state(&mut self, state: TransferState) {
+        if self.job.state != state {
+            self.job.state = state;
+            self.revision = touch();
+            self.progress_revision = self.revision;
+        }
+    }
+    pub(super) fn set_execution_order(&mut self, order: u64) {
+        if self.job.execution_order != order {
+            self.job.execution_order = order;
+            self.revision = touch();
+            self.progress_revision = self.revision;
+        }
+    }
+    /// Chemin résolu, propre à cette session : seul le nom visible de la ligne est diffusé.
+    pub(super) fn set_destination_key(&mut self, index: usize, key: Option<PathBuf>) {
+        match (&mut self.job.destination_keys, key) {
+            (Some(keys), Some(key)) => {
+                if let Some(current) = keys.get_mut(index) {
+                    *current = key;
+                }
+            }
+            (keys, _) => *keys = None,
+        }
+    }
+    /// Change avec tout accès mutable au lot entier, jamais avec une seule ligne.
+    pub(super) fn full_revision(&self) -> u64 {
+        self.full_revision
+    }
+    /// Réservation propre à cette session : ni le journal ni l’interface ne la contiennent.
+    pub(super) fn set_paths(&mut self, paths: Option<Vec<PathBuf>>) {
+        self.job.paths = paths;
+    }
+    /// Lignes modifiées depuis cette révision ; None impose le lot complet.
+    pub(super) fn entries_since(&self, since: u64) -> Option<Vec<usize>> {
+        if since < self.full_revision {
+            return None;
+        }
+        let mut indices = self
+            .entry_revisions
+            .iter()
+            .filter_map(|(index, revision)| (*revision > since).then_some(*index))
+            .collect::<Vec<_>>();
+        indices.sort_unstable();
+        Some(indices)
+    }
     /// Un réglage de débit n’invalide ni les chemins ni les entrées.
     pub(super) fn set_rate(&mut self, value: u64) {
         if self.job.rate_limit != value {
@@ -87,23 +168,33 @@ impl TrackedJob {
         }
     }
     /// Un client déjà synchronisé ne reçoit que les compteurs et options réellement modifiés.
-    fn patch_since(&self, since: u64) -> Option<Value> {
-        if since < self.full_revision {
+    /// Sans `updates`, un ancien client reçoit le lot complet dès qu’un autre champ change.
+    fn patch_since(&self, since: u64, updates: bool) -> Option<Value> {
+        let indices = self.entries_since(since)?;
+        let replaced = |index: &usize| {
+            self.entry_contents
+                .get(index)
+                .is_some_and(|revision| *revision > since)
+        };
+        if !updates && (since < self.progress_revision || indices.iter().any(replaced)) {
             return None;
         }
         let mut patch = json!({"id": self.job.id});
         if since < self.rate_revision {
             patch["rate_limit"] = json!(self.job.rate_limit);
         }
-        let mut indices = self
-            .entry_revisions
-            .iter()
-            .filter_map(|(index, revision)| (*revision > since).then_some(*index))
-            .collect::<Vec<_>>();
-        indices.sort_unstable();
+        if since < self.progress_revision {
+            patch["state"] = json!(self.job.state);
+            patch["execution_order"] = json!(self.job.execution_order);
+        }
         if !indices.is_empty() {
             patch["entries"] = json!(indices.iter().map(|index| {
                 let e = &self.job.entries[*index];
+                if replaced(index) {
+                    let mut value = json!(e);
+                    value["index"] = json!(index);
+                    return value;
+                }
                 json!({"index":index,"copied":e.copied,"verified":e.verified,"resume_checked":e.resume_checked})
             }).collect::<Vec<_>>());
         }
@@ -135,13 +226,14 @@ impl Drop for Mutation {
 impl Engine {
     /// Réponse incrémentale autonome : métadonnées de file, ordre des lots et seuls lots modifiés.
     pub(super) fn poll(&self, since: Option<u64>) -> Result<Value, String> {
-        self.poll_changes(since, false)
+        self.poll_changes(since, false, false)
     }
     /// Les clients qui demandent les deltas d’entrée gardent un repli complet après toute mutation générale.
     pub(super) fn poll_changes(
         &self,
         since: Option<u64>,
         entry_deltas: bool,
+        entry_updates: bool,
     ) -> Result<Value, String> {
         let mut state = self.shared.state.lock().unwrap();
         let view = row_queue::layout(&mut state);
@@ -160,7 +252,7 @@ impl Engine {
             .filter(|job| reset || job.revision > since.unwrap_or(0))
         {
             if entry_deltas && !reset {
-                if let Some(patch) = job.patch_since(since.unwrap_or(0)) {
+                if let Some(patch) = job.patch_since(since.unwrap_or(0), entry_updates) {
                     patches.push(patch);
                     continue;
                 }

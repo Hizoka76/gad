@@ -180,6 +180,10 @@ pub(super) struct CopyTemp {
     temp: Temp,
 }
 impl CopyTemp {
+    /// Le journal garde ce temporaire pour une reprise.
+    pub(super) fn keep(&mut self) {
+        self.temp.path = PathBuf::new();
+    }
     pub(super) fn new(engine: Engine, id: u64, path: PathBuf, stamp: undo::Stamp) -> Self {
         Self {
             engine,
@@ -255,7 +259,7 @@ impl Engine {
                 entry.state = TransferState::DeviceWaiting;
                 entry.interrupted = true;
                 entry.resume_checking = false;
-                entry.error = format!("En attente de reconnexion : {error}");
+                entry.error = format!("Waiting for reconnection: {error}");
             }
         }
         let _ = self.save();
@@ -288,9 +292,10 @@ impl Engine {
                     return;
                 }
                 if state.active.contains_key(&id)
-                    || state.paused
-                    || job.paused
-                    || job.entries.get(index).is_some_and(|e| e.paused)
+                    || match job.entries.get(index) {
+                        Some(entry) => !state.row_ready(job, entry),
+                        None => !state.job_ready(job),
+                    }
                 {
                     drop(
                         self.shared
@@ -340,10 +345,11 @@ impl Engine {
                             self.update(id, |j| {
                                 if !j.cancel {
                                     j.state = TransferState::Error;
-                                    j.error = format!("Reconnexion : {error}");
+                                    let error = format!("Reconnection: {error}");
+                                    j.error = error.clone();
                                     if let Some(entry) = j.entries.get_mut(index) {
                                         entry.state = TransferState::Error;
-                                        entry.error = j.error.clone();
+                                        entry.error = error;
                                     }
                                 }
                             });
@@ -377,7 +383,7 @@ impl Engine {
             .iter()
             .map(Anchor::rebound)
             .collect::<Option<Vec<_>>>()
-            .ok_or("Le volume attendu n’est pas encore disponible")?;
+            .ok_or("The expected volume is not available yet")?;
         let mut devices = std::collections::HashMap::new();
         for (old, new) in job.connections.iter().zip(&anchors) {
             if old.device != new.device
@@ -397,6 +403,7 @@ impl Engine {
             }
         }
         let mut probed = false;
+        let mut refused = None;
         for entry in &mut job.entries {
             self.checkpoint_preparation(job.id)?;
             if entry.hidden
@@ -406,21 +413,41 @@ impl Engine {
             {
                 continue;
             }
-            let meta = fs::symlink_metadata(&entry.source).map_err(io_error)?;
+            // Le bon volume est revenu : un fichier retiré ou remplacé n’y concerne que sa ligne.
+            let meta = match fs::symlink_metadata(&entry.source) {
+                Err(error) if error.kind() == std::io::ErrorKind::NotFound => {
+                    let error = format!("Resume source unavailable: {}", io_error(error));
+                    refused.get_or_insert_with(|| error.clone());
+                    resume::refuse(entry, error);
+                    continue;
+                }
+                meta => meta.map_err(io_error)?,
+            };
             if (meta.dev(), meta.ino()) != entry.identity
                 || source_kind(&meta) != Some(entry.kind.as_str())
             {
-                return Err("Resume refused: different source or mount; files kept".into());
+                let error = "Resume refused: different source or mount; files kept";
+                refused.get_or_insert_with(|| error.into());
+                resume::refuse(entry, error.into());
+                continue;
             }
             if !probed && entry.kind == "file" {
-                let mut source = OpenOptions::new()
+                match OpenOptions::new()
                     .read(true)
                     .custom_flags(0x20000 | 0x800)
                     .open(&entry.source)
-                    .map_err(io_error)?;
-                let mut byte = [0u8; 1];
-                source.read(&mut byte).map_err(io_error)?;
-                probed = true;
+                {
+                    // La copie signalera ce fichier illisible ; un autre servira de sonde.
+                    Err(error) if error.kind() == std::io::ErrorKind::PermissionDenied => {}
+                    source => {
+                        let mut byte = [0u8; 1];
+                        source
+                            .map_err(io_error)?
+                            .read(&mut byte)
+                            .map_err(io_error)?;
+                        probed = true;
+                    }
+                }
             }
             if let Some(record) = &entry.undo {
                 if record.resume.is_none()
@@ -435,7 +462,10 @@ impl Engine {
                         .as_ref()
                         .is_some_and(|stamp| stamp.matches(&entry.source))
                     {
-                        return Err("Resume refused: source version cannot be verified".into());
+                        let error = "Resume refused: source version cannot be verified";
+                        refused.get_or_insert_with(|| error.into());
+                        resume::refuse(entry, error.into());
+                        continue;
                     }
                     self.checkpoint_preparation(job.id)?;
                     undo::cleanup_staging(record)?;
@@ -445,6 +475,7 @@ impl Engine {
                 }
             }
         }
+        resume::nothing_left(&job.entries, refused)?;
         job.resume_enabled = true; // Autorise la reprise dans cette session, indépendamment de l’option de reprise après crash.
         let id = job.id;
         let mut prepared = self.prepare_resume(job)?;

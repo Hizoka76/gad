@@ -101,15 +101,15 @@ impl Patch {
     }
     pub fn apply(&self, old: &Encoded) -> Result<Encoded, String> {
         if old.digest() != self.base {
-            return Err(failure("base du delta incorrecte"));
+            return Err(failure("incorrect delta base"));
         }
         let text = old.raw.get();
         let end = self
             .offset
             .checked_add(self.remove)
-            .ok_or_else(|| failure("bornes du delta invalides"))?;
+            .ok_or_else(|| failure("invalid delta bounds"))?;
         if end > text.len() || !text.is_char_boundary(self.offset) || !text.is_char_boundary(end) {
-            return Err(failure("bornes du delta invalides"));
+            return Err(failure("invalid delta bounds"));
         }
         let mut result = String::new();
         result.push_str(&text[..self.offset]);
@@ -117,7 +117,7 @@ impl Patch {
         result.push_str(&text[end..]);
         let encoded = Encoded::new(RawValue::from_string(result).map_err(failure)?);
         if encoded.digest() != self.result || id(&encoded.raw)? != self.id {
-            return Err(failure("résultat du delta incorrect"));
+            return Err(failure("incorrect delta result"));
         }
         Ok(encoded)
     }

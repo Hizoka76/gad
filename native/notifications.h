@@ -195,7 +195,7 @@ public:
                 if(!e["cancel"].toBool() && !e["hidden"].toBool()) {
                     // Une pause avant démarrage laisse désormais la ligne en attente et libère le travailleur.
                     if(s==Protocol::State::Waiting || (e["kind"]!="directory" && activeEntry)){hasPending=true;allPendingPaused &= e["paused"].toBool();}
-                    filePause |= activeEntry && e["paused"].toBool();
+                    filePause |= activeEntry && s!=Protocol::State::Conflict && e["paused"].toBool();
                 }
                 if(e["kind"]=="directory"){current.append(0);++dirs;if(finished)++doneDirs;continue;}
                 ++files;if(finished)++doneFiles;
@@ -215,7 +215,7 @@ public:
                 verifying |= s==Protocol::State::Verifying;
                 conflict |= s==Protocol::State::Conflict;
             }
-            if(!stopped)suspended &= status==Protocol::State::DeviceWaiting||state["paused"].toBool()||job["paused"].toBool()||filePause||(hasPending && allPendingPaused);
+            if(!stopped)suspended &= status==Protocol::State::DeviceWaiting||Protocol::jobPaused(state["paused"].toBool(),job)||filePause||(hasPending && allPendingPaused);
         }
         // Le premier échantillon fixe une base ; les octets déjà copiés ne deviennent pas un faux débit.
         const qint64 elapsed=speedClock.isValid()?speedClock.elapsed():0;

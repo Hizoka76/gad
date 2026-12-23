@@ -3,6 +3,7 @@
 use super::*;
 use std::collections::{BTreeMap, BTreeSet};
 use std::ffi::CString;
+use std::os::fd::AsRawFd;
 use std::os::unix::ffi::OsStrExt;
 
 unsafe extern "C" {
@@ -13,6 +14,42 @@ unsafe extern "C" {
         value: *mut u8,
         size: usize,
     ) -> isize;
+}
+
+unsafe extern "C" {
+    fn flistxattr(fd: i32, list: *mut u8, size: usize) -> isize;
+    fn fgetxattr(fd: i32, name: *const std::ffi::c_char, value: *mut u8, size: usize) -> isize;
+    fn fsetxattr(
+        fd: i32,
+        name: *const std::ffi::c_char,
+        value: *const u8,
+        size: usize,
+        flags: i32,
+    ) -> i32;
+}
+/// Reprend les étiquettes, notes et commentaires de l’utilisateur (`user.*`), comme Dolphin.
+/// Un volume qui ne les accepte pas n’empêche pas la copie : le contrôle des propriétés les signale.
+pub(super) fn copy_user_attributes(source: &fs::File, target: &fs::File) {
+    let (source, target) = (source.as_raw_fd(), target.as_raw_fd());
+    // SAFETY : descripteurs ouverts pendant tous les appels et tampons fournis par buffer.
+    let Ok(names) = buffer(|out, size| unsafe { flistxattr(source, out, size) }) else {
+        return;
+    };
+    for name in names
+        .split(|byte| *byte == 0)
+        .filter(|name| name.starts_with(b"user."))
+    {
+        let Ok(name) = CString::new(name) else {
+            continue;
+        };
+        // SAFETY : nom terminé par NUL et mêmes garanties que ci-dessus.
+        let Ok(value) = buffer(|out, size| unsafe { fgetxattr(source, name.as_ptr(), out, size) })
+        else {
+            continue;
+        };
+        // SAFETY : la valeur reste valide et sa taille est exacte ; la libc n’en garde aucun pointeur.
+        unsafe { fsetxattr(target, name.as_ptr(), value.as_ptr(), value.len(), 0) };
+    }
 }
 
 #[derive(Clone, Serialize, Deserialize)]
@@ -32,6 +69,7 @@ impl Report {
 /// Version cohérente du propriétaire, groupe, mode et des attributs du chemin lui-même (jamais sa cible symbolique).
 pub(super) struct Snapshot {
     basic: Result<(u32, u32, u32), String>,
+    directory: bool,
     attrs: Result<BTreeMap<Vec<u8>, Vec<u8>>, String>,
 }
 
@@ -99,15 +137,18 @@ impl Snapshot {
             {
                 Self {
                     basic: Ok((b.uid(), b.gid(), b.mode() & 0o7777)),
+                    directory: b.is_dir(),
                     attrs,
                 }
             }
             (Err(error), _) | (_, Err(error)) => Self {
                 basic: Err(error.to_string()),
+                directory: false,
                 attrs,
             },
             _ => Self {
                 basic: Err("Properties changed while being read".into()),
+                directory: false,
                 attrs: Err("Inconsistent ACL/attribute read".into()),
             },
         }
@@ -140,25 +181,27 @@ pub(super) fn compare(source: &Snapshot, target: &Snapshot) -> Report {
             if uid != other_uid {
                 report
                     .differences
-                    .push(format!("Propriétaire différent : UID {uid} → {other_uid}"));
+                    .push(format!("Owner differs: UID {uid} → {other_uid}"));
             }
             if gid != other_gid {
                 report
                     .differences
-                    .push(format!("Groupe différent : GID {gid} → {other_gid}"));
+                    .push(format!("Group differs: GID {gid} → {other_gid}"));
             }
-            if mode != other_mode {
-                report.differences.push(format!(
-                    "Permissions différentes : {mode:04o} → {other_mode:04o}"
-                ));
+            // Le setgid d’un nouveau dossier vient de son parent partagé, pas d’une copie infidèle.
+            let inherited = target.directory && mode | 0o2000 == *other_mode;
+            if mode != other_mode && !inherited {
+                report
+                    .differences
+                    .push(format!("Permissions differ: {mode:04o} → {other_mode:04o}"));
             }
         }
         (Err(error), _) => report
             .unavailable
-            .push(format!("Propriétés source : {error}")),
+            .push(format!("Source properties: {error}")),
         (_, Err(error)) => report
             .unavailable
-            .push(format!("Propriétés destination : {error}")),
+            .push(format!("Destination properties: {error}")),
     }
     match (&source.attrs, &target.attrs) {
         (Ok(a), Ok(b)) => {
@@ -170,27 +213,27 @@ pub(super) fn compare(source: &Snapshot, target: &Snapshot) -> Report {
                 let label = match name.as_slice() {
                     b"system.posix_acl_access" => "Access ACL".to_owned(),
                     b"system.posix_acl_default" => "Default ACL".to_owned(),
-                    _ => format!("Attribut étendu « {} »", String::from_utf8_lossy(name)),
+                    _ => format!("Extended attribute “{}”", String::from_utf8_lossy(name)),
                 };
                 let change = if !b.contains_key(name) {
-                    "absent de la destination"
+                    "missing at destination"
                 } else if !a.contains_key(name) {
                     "additional at destination"
                 } else {
                     "different"
                 };
-                report.differences.push(format!("{label} : {change}"));
+                report.differences.push(format!("{label}: {change}"));
             }
         }
         _ => {
             if let Err(error) = &source.attrs {
-                report
-                    .unavailable
-                    .push(format!("ACL/attributs source non vérifiables : {error}"));
+                report.unavailable.push(format!(
+                    "Source ACLs/attributes could not be checked: {error}"
+                ));
             }
             if let Err(error) = &target.attrs {
                 report.unavailable.push(format!(
-                    "ACL/attributs destination non vérifiables : {error}"
+                    "Destination ACLs/attributes could not be checked: {error}"
                 ));
             }
         }
@@ -229,7 +272,7 @@ impl Engine {
     ) -> bool {
         let report = compare(source, &Snapshot::read(target));
         let ok = report.ok();
-        self.update(id, |job| job.entries[index].properties = Some(report));
+        self.update_entry(id, index, |entry| entry.properties = Some(report));
         ok
     }
 }
@@ -241,6 +284,7 @@ mod tests {
     fn sample(uid: u32, gid: u32, mode: u32, attrs: &[(&[u8], &[u8])]) -> Snapshot {
         Snapshot {
             basic: Ok((uid, gid, mode)),
+            directory: false,
             attrs: Ok(attrs
                 .iter()
                 .map(|(key, value)| (key.to_vec(), value.to_vec()))
@@ -274,7 +318,7 @@ mod tests {
         assert_eq!(report.differences.len(), 3);
         let json = serde_json::to_string(&report).unwrap();
         assert!(!json.contains("secret"));
-        assert!(json.contains("absent de la destination"));
+        assert!(json.contains("missing at destination"));
         assert!(json.contains("additional"));
     }
     #[test]

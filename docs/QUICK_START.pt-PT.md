@@ -1,6 +1,6 @@
 # Gad — Início rápido {#gad-quick-start}
 
-**Gad, il copie. · Gestor avançado de duplicação · Versão 0.4.0**
+**Gad, il copie. · Gestor avançado de duplicação · Versão 0.5.0**
 
 [Guia do utilizador](USER_GUIDE.pt-PT.md) · [Guia do desenvolvedor](DEVELOPER_GUIDE.pt-PT.md) · [Todos os idiomas](README.pt-PT.md)
 
@@ -66,7 +66,7 @@ Uma colagem iniciada a partir de um gestor de ficheiros pode ser executada em se
 
 *Compare a origem e o destino existente antes de escolher uma ação.*
 
-Para um ficheiro existente, escolha **Manter o ficheiro existente**, **Manter ambos** ou **Substituir ficheiro existente**. Aplique a escolha a conflitos posteriores apenas quando for isso que pretende.
+Para um ficheiro existente, escolha **Manter o ficheiro existente**, **Manter ambos** ou **Substituir ficheiro existente**. Aplique a escolha a todos os conflitos do lote apenas quando for isso que pretende.
 
 Abra o **Relatório de erros…** para transferências com falha, copie ou exporte os detalhes e tente novamente apenas os ficheiros com falha. Se um dispositivo desaparecer, volte a ligar o mesmo dispositivo no mesmo local e deixe o Gad verificar antes de retomar.
 

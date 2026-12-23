@@ -87,11 +87,14 @@ inline Files decode(const QStringList &types, const Read &read) {
 /// Une lecture partielle en erreur invalide le résultat complet.
 inline Files wayland(const QString &helper) {
     // Les arguments sont passés directement à QProcess ; aucun nom de fichier ne devient du code shell.
+    // Le délai couvre l’ensemble des lectures : un presse-papiers muet ne fige pas la fenêtre format par format.
+    const QDeadlineTimer deadline(2000);
     auto run = [&](const QStringList &args, QByteArray &output) {
+        if(deadline.hasExpired())return false;
         QProcess process;
         process.start(helper, args);
         if (!process.waitForStarted(500)) return false;
-        if (!process.waitForFinished(1500)) { process.kill(); process.waitForFinished(500); return false; }
+        if (!process.waitForFinished(int(deadline.remainingTime()))) { process.kill(); process.waitForFinished(200); return false; }
         if (process.exitStatus() != QProcess::NormalExit || process.exitCode() != 0) return false;
         output = process.readAllStandardOutput(); return true;
     };

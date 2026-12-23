@@ -56,6 +56,9 @@ struct Entry {
     #[serde(default)]
     /// Pause propre à cette ligne, distincte de la pause globale et de celle du lot.
     paused: bool,
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    /// Ligne reprise seule : elle avance malgré la pause globale, jusqu’à la prochaine commande globale.
+    resumed: bool,
     #[serde(default)]
     /// Retrait visuel : conserve l’entrée et son journal tant que ses indices sont utilisés.
     hidden: bool,
@@ -125,6 +128,9 @@ struct Job {
     #[serde(default)]
     /// Suspend ce lot indépendamment des autres lots.
     paused: bool,
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    /// Lot repris seul malgré la pause globale, y compris pour ses lignes encore à analyser.
+    resumed: bool,
     #[serde(default)]
     /// Ordre réel du dernier lancement, pour restaurer les remplacements en sens inverse.
     execution_order: u64,
@@ -211,8 +217,9 @@ struct Job {
     /// Choix de conflit appliqué aux suivants : ask, skip, replace ou rename.
     policy: String,
     #[serde(skip)]
-    /// Choix ponctuel d’un conflit ; il n’est jamais réutilisé après redémarrage.
-    resolution: Option<String>,
+    /// Choix ponctuels par ligne ; chacun ne répond jamais à un autre conflit et n’est pas
+    /// réutilisé après redémarrage.
+    resolutions: std::collections::BTreeMap<usize, String>,
 }
 #[derive(Default, Serialize, Deserialize)]
 #[serde(default)]
@@ -275,10 +282,20 @@ struct State {
     row_layout: Option<Arc<row_queue::Layout>>,
     #[serde(skip)]
     row_revision: u64,
+    /// Empreintes des destinations prévues, pour écarter sans parcours les noms libres.
+    #[serde(skip)]
+    planned: staging::Planned,
     /// Compteur monotone de lancement pour les restaurations après réordonnancement.
     next_execution_order: u64,
     /// Conserve les lots terminés et les informations permettant leur restauration.
     keep_history: bool,
+}
+/// Copie des réglages, pour les rendre si leur enregistrement échoue.
+struct Settings {
+    conflict_policy: String,
+    exclusions: exclusions::Rules,
+    rate_limit: u64,
+    flags: [bool; 7],
 }
 /// Ressources partagées par l’interface, l’analyse et les deux travailleurs.
 /// Ordre de sauvegarde : writer puis state ; ne jamais conserver state en appelant save.
@@ -297,6 +314,8 @@ struct Shared {
     writer: Mutex<journal::Writer>,
     /// Exclut les restaurations et nettoyages de sauvegardes concurrents.
     maintenance: Mutex<()>,
+    /// Des lots masqués pendant une restauration attendent leur nettoyage.
+    cleanup: std::sync::atomic::AtomicBool,
     /// Journal persistant ; None pour les moteurs de test sans sauvegarde.
     history_path: Option<PathBuf>,
     /// Signal d’arrêt définitif contrôlé par les travailleurs.
@@ -311,7 +330,140 @@ pub struct Engine {
     shared: Arc<Shared>,
 }
 
+/// Type d’une ligne dont la source n’a pas pu être analysée : elle porte l’erreur et n’est jamais copiée.
+const UNSCANNED: &str = "unscanned";
+const NAME_NOT_UTF8: &str = "File name is not UTF-8: this version does not support it";
+impl Entry {
+    /// Une ligne sans historique, telle que la découvre une analyse.
+    fn new(source: &Path, destination: &Path, kind: &str) -> Self {
+        Self {
+            paused: false,
+            resumed: false,
+            hidden: false,
+            cancel: false,
+            identity: (0, 0),
+            source: source.into(),
+            destination: destination.into(),
+            kind: kind.into(),
+            size: 0,
+            copied: 0,
+            verified: 0,
+            properties: None,
+            fast_move_check: None,
+            md5_source: None,
+            md5_destination: None,
+            interrupted: false,
+            resume_checking: false,
+            resume_checked: 0,
+            resumed_from: 0,
+            state: TransferState::Waiting,
+            error: String::new(),
+            undo: None,
+        }
+    }
+    /// Reste-t-il quelque chose à faire pour cette ligne ?
+    fn pending(&self) -> bool {
+        !terminal(&self.state)
+            && self.state != TransferState::Skipped
+            && !self.cancel
+            && !self.hidden
+    }
+    fn unscanned(source: &Path, destination: &Path, error: String) -> Self {
+        Self {
+            state: TransferState::Error,
+            error,
+            ..Self::new(source, destination, UNSCANNED)
+        }
+    }
+}
+
+/// Un fichier suspendu rend son travailleur et son disque ; ce refus interne n’est jamais affiché.
+const YIELDED: &str = "Row suspended for a resumed one";
+
 impl State {
+    /// Une commande globale remplace toutes les reprises de lignes isolées.
+    fn set_paused(&mut self, paused: bool) {
+        self.paused = paused;
+        for job in &mut self.jobs {
+            if job.resumed || job.entries.iter().any(|entry| entry.resumed) {
+                job.resumed = false;
+                for entry in &mut job.entries {
+                    entry.resumed = false;
+                }
+            }
+        }
+    }
+    /// Réglages des nouvelles demandes, et plafond global, tels qu’affichés dans les options.
+    fn settings(&self) -> Settings {
+        Settings {
+            conflict_policy: self.conflict_policy.clone(),
+            exclusions: self.exclusions.clone(),
+            rate_limit: self.rate_limit,
+            flags: [
+                self.allow_duplication,
+                self.verify_space,
+                self.verify_fast_move,
+                self.verify_properties,
+                self.verify_md5,
+                self.resume_interrupted,
+                self.keep_history,
+            ],
+        }
+    }
+    fn restore_settings(&mut self, previous: Settings) {
+        self.conflict_policy = previous.conflict_policy;
+        self.exclusions = previous.exclusions;
+        self.rate_limit = previous.rate_limit;
+        [
+            self.allow_duplication,
+            self.verify_space,
+            self.verify_fast_move,
+            self.verify_properties,
+            self.verify_md5,
+            self.resume_interrupted,
+            self.keep_history,
+        ] = previous.flags;
+    }
+    /// Une ligne reprise seule échappe à la pause globale, jamais à celle de son lot ni à la sienne.
+    fn row_ready(&self, job: &Job, entry: &Entry) -> bool {
+        !job.paused && !entry.paused && (!self.paused || job.resumed || entry.resumed)
+    }
+    /// Vrai si le lot peut avancer, même pour une seule de ses lignes.
+    fn job_ready(&self, job: &Job) -> bool {
+        !job.paused
+            && (!self.paused
+                || job.resumed
+                || job.entries.iter().any(|entry| {
+                    entry.resumed
+                        && !entry.paused
+                        && !entry.cancel
+                        && (entry.state == TransferState::Waiting
+                            || (entry.kind != "directory"
+                                && entry.state != TransferState::Skipped
+                                && !terminal(&entry.state)))
+                }))
+    }
+    /// Une ligne reprise seule attend-elle encore un travailleur ?
+    fn resumed_work(&self) -> bool {
+        self.paused
+            && self.jobs.iter().any(|job| {
+                !job.cancel
+                    && !job.undo_requested
+                    && !job.start_required
+                    && !terminal(&job.state)
+                    && job.entries.iter().any(|entry| {
+                        entry.state == TransferState::Waiting
+                            && !entry.cancel
+                            && !entry.hidden
+                            && self.row_ready(job, entry)
+                    })
+            })
+    }
+    /// Un travail suspendu libère son travailleur pour une ligne reprise seule ou une restauration.
+    /// Sans cela, restaurer une ligne d’un lot attendrait sans fin sa voisine en pause.
+    fn yield_wanted(&self) -> bool {
+        self.jobs.iter().any(|job| job.undo_requested) || self.resumed_work()
+    }
     /// Les chemins chauds évitent de rescanner l’historique pour chaque bloc d’octets.
     fn job_position(&self, id: u64) -> Option<usize> {
         let cached = self.job_positions.borrow().get(&id).copied();
@@ -364,6 +516,7 @@ impl Engine {
                 wake: Condvar::new(),
                 writer: Mutex::new(journal::Writer::default()),
                 maintenance: Mutex::new(()),
+                cleanup: std::sync::atomic::AtomicBool::new(false),
                 history_path,
                 stop: std::sync::atomic::AtomicBool::new(false),
                 worker: Mutex::new(Vec::new()),
@@ -396,7 +549,7 @@ impl Engine {
             return Err("Engine stopped".into());
         }
         let command =
-            Command::from_wire(v["command"].as_str().unwrap_or("")).ok_or("Commande inconnue")?;
+            Command::from_wire(v["command"].as_str().unwrap_or("")).ok_or("Unknown command")?;
         {
             let mut state = self.shared.state.lock().unwrap();
             if state.completion_claimed
@@ -451,7 +604,11 @@ impl Engine {
             }
             Command::Poll => {
                 if v["entry_deltas"].as_bool().unwrap_or(false) {
-                    self.poll_changes(v["since"].as_u64(), true)
+                    self.poll_changes(
+                        v["since"].as_u64(),
+                        true,
+                        v["entry_updates"].as_bool().unwrap_or(false),
+                    )
                 } else {
                     self.poll(v["since"].as_u64())
                 }
@@ -502,10 +659,11 @@ impl Engine {
                     && v["verify_space"].as_bool().is_none()
                     && v["allow_duplication"].as_bool().is_none()
                 {
-                    return Err("Option manquante".into());
+                    return Err("Missing option".into());
                 }
-                {
+                let previous = {
                     let mut state = self.shared.state.lock().unwrap();
+                    let previous = state.settings();
                     if let Some(policy) = policy {
                         state.conflict_policy = policy;
                     }
@@ -539,9 +697,19 @@ impl Engine {
                     if let Some(value) = v["keep_history"].as_bool() {
                         state.keep_history = value;
                     }
-                }
+                    previous
+                };
                 self.shared.wake.notify_all();
-                self.save()?;
+                if let Err(error) = self.save() {
+                    // L’interface revient à l’ancien choix : le moteur ne doit pas appliquer l’autre.
+                    // Au démarrage, elle affiche au contraire les choix mémorisés qu’elle transmet ici.
+                    if v["startup"] != true {
+                        self.shared.limiter.lock().unwrap().reset_global();
+                        self.shared.state.lock().unwrap().restore_settings(previous);
+                        self.shared.wake.notify_all();
+                    }
+                    return Err(error);
+                }
                 Ok(json!({"ok":true}))
             }
             // Valide le protocole puis réserve le lot avant ses contrôles de chemins en arrière-plan.
@@ -569,21 +737,21 @@ impl Engine {
                     .transpose()?;
                 let mode = v["mode"].as_str().unwrap_or("copy").to_owned();
                 if !["copy", "move"].contains(&mode.as_str()) {
-                    return Err("Type de transfert invalide".into());
+                    return Err("Invalid transfer type".into());
                 }
                 let destination = v["destination"]
                     .as_str()
                     .filter(|path| !path.is_empty())
-                    .ok_or("Destination manquante ou vide")?;
+                    .ok_or("Missing or empty destination")?;
                 let sources: Vec<PathBuf> = v["sources"]
                     .as_array()
-                    .ok_or("Sources manquantes")?
+                    .ok_or("Missing sources")?
                     .iter()
                     .map(|s| {
                         s.as_str()
                             .filter(|path| !path.is_empty())
                             .map(PathBuf::from)
-                            .ok_or("Source invalide ou vide")
+                            .ok_or("Invalid or empty source")
                     })
                     .collect::<Result<_, _>>()?;
                 if sources.is_empty() {
@@ -604,7 +772,7 @@ impl Engine {
                 let source_urls = match v.get("source_urls") {
                     None => Vec::new(),
                     Some(value) => {
-                        let values = value.as_array().ok_or("Origines des sources invalides")?;
+                        let values = value.as_array().ok_or("Invalid source origins")?;
                         if values.len() != sources.len() {
                             return Err("Inconsistent source origins".into());
                         }
@@ -614,7 +782,7 @@ impl Engine {
                                 value
                                     .as_str()
                                     .map(str::to_owned)
-                                    .ok_or_else(|| "Origine de source invalide".to_owned())
+                                    .ok_or_else(|| "Invalid source origin".to_owned())
                             })
                             .collect::<Result<Vec<_>, _>>()?
                     }
@@ -625,7 +793,7 @@ impl Engine {
                         value
                             .as_str()
                             .filter(|value| !value.is_empty())
-                            .ok_or("Origine de destination invalide")?
+                            .ok_or("Invalid destination origin")?
                             .to_owned(),
                     ),
                 };
@@ -672,6 +840,7 @@ impl Engine {
                             allow_duplication,
                             duplicate_targets: Default::default(),
                             paused: false,
+                            resumed: false,
                             execution_order: 0,
                             rate_limit: request_rate,
                             retry_entries: None,
@@ -704,7 +873,7 @@ impl Engine {
                             error: String::new(),
                             cancel: false,
                             policy,
-                            resolution: None,
+                            resolutions: Default::default(),
                         }
                         .into(),
                     );
@@ -733,7 +902,7 @@ impl Engine {
                             engine.scan(
                                 id,
                                 source,
-                                &destination.join(source.file_name().ok_or("Source invalide")?),
+                                &destination.join(source.file_name().ok_or("Invalid source")?),
                                 &mut entries,
                             )?;
                         }
@@ -748,7 +917,7 @@ impl Engine {
                 let paused = controls::pause_value(&v)?;
                 let selected = {
                     let mut state = self.shared.state.lock().unwrap();
-                    state.paused = paused;
+                    state.set_paused(paused);
                     state.pause_epoch = state.pause_epoch.wrapping_add(1);
                     let mut selected = std::collections::BTreeSet::new();
                     if !state.paused {
@@ -775,7 +944,7 @@ impl Engine {
                         .as_array()
                         .ok_or("No operation selected")?
                         .iter()
-                        .map(|id| id.as_u64().ok_or("Identifiant invalide"))
+                        .map(|id| id.as_u64().ok_or("Invalid identifier"))
                         .collect::<Result<_, _>>()?
                 };
                 if ids.is_empty() {
@@ -816,12 +985,12 @@ impl Engine {
                 self.shared.wake.notify_all();
                 Ok(json!({"ok":true}))
             }
-            // Le choix de conflit est consommé par le travailleur en attente ; all fixe aussi sa politique.
+            // La réponse remet la ligne en attente ; all répond aussi aux autres conflits, présents et futurs.
             Command::Resolve => {
-                let id = v["id"].as_u64().ok_or("Identifiant manquant")?;
-                let action = v["action"].as_str().ok_or("Choix manquant")?;
+                let id = v["id"].as_u64().ok_or("Missing identifier")?;
+                let action = v["action"].as_str().ok_or("Missing choice")?;
                 if !["skip", "replace", "rename"].contains(&action) {
-                    return Err("Choix invalide".into());
+                    return Err("Invalid choice".into());
                 }
                 {
                     let mut state = self.shared.state.lock().unwrap();
@@ -832,28 +1001,37 @@ impl Engine {
                         .ok_or("Operation not found")?;
                     // L’interface transmet l’indice affiché : un choix périmé ne doit pas
                     // répondre au conflit suivant du même lot. Les anciens clients peuvent l’omettre.
+                    let waiting =
+                        |entry: &Entry| entry.state == TransferState::Conflict && !entry.cancel;
                     let pending = if let Some(value) = v.get("index") {
                         let index = value
                             .as_u64()
                             .and_then(|i| usize::try_from(i).ok())
-                            .ok_or("Indice de conflit invalide")?;
-                        job.entries.get(index).is_some_and(|entry| {
-                            entry.state == TransferState::Conflict && !entry.cancel
-                        })
+                            .ok_or("Invalid conflict index")?;
+                        job.entries.get(index).is_some_and(waiting).then_some(index)
                     } else {
-                        job.entries
-                            .iter()
-                            .any(|entry| entry.state == TransferState::Conflict && !entry.cancel)
+                        job.entries.iter().position(waiting)
                     };
-                    if job.cancel || !pending {
+                    let Some(index) = pending.filter(|_| !job.cancel) else {
                         return Err(
                             "This conflict is no longer pending. The list will be refreshed".into(),
                         );
-                    }
-                    job.resolution = Some(action.into());
-                    if v["all"].as_bool() == Some(true) {
+                    };
+                    job.resolutions.insert(index, action.into());
+                    let all = v["all"].as_bool() == Some(true);
+                    if all {
                         job.policy = action.into();
                     }
+                    for (row, entry) in job.entries.iter_mut().enumerate() {
+                        if (all || row == index) && waiting(entry) {
+                            entry.state = TransferState::Waiting;
+                        }
+                    }
+                    if job.state == TransferState::Conflict {
+                        job.state = TransferState::Waiting;
+                    }
+                    // Un travailleur encore occupé par ce lot revient à cette ligne après son fichier courant.
+                    state.row_revision = snapshot::touch();
                 }
                 self.shared.wake.notify_all();
                 Ok(json!({"ok":true}))
@@ -861,9 +1039,9 @@ impl Engine {
             Command::ResumeInterrupted => {
                 let ids = v["ids"]
                     .as_array()
-                    .ok_or("Identifiants manquants")?
+                    .ok_or("Missing identifiers")?
                     .iter()
-                    .map(|id| id.as_u64().ok_or("Identifiant invalide"))
+                    .map(|id| id.as_u64().ok_or("Invalid identifier"))
                     .collect::<Result<Vec<_>, _>>()?;
                 self.resume_interrupted(&ids)
             }
@@ -878,7 +1056,7 @@ impl Engine {
             | Command::CancelSelection => self.delete_selection(&v),
             // Efface l’historique terminé et ses sauvegardes, pas les copies publiées.
             Command::Clear => {
-                self.discard_history()?;
+                self.discard_or_defer(None)?;
                 Ok(json!({"ok":true}))
             }
             // Refuse toute fermeture avec opération active, puis attend les travailleurs après réveil.
@@ -899,8 +1077,21 @@ impl Engine {
                         state = self.shared.wake.wait(state).unwrap();
                     }
                 }
-                if !self.shared.state.lock().unwrap().keep_history {
-                    self.discard_history()?;
+                let finished = {
+                    let state = self.shared.state.lock().unwrap();
+                    (!state.keep_history).then(|| {
+                        // Une opération interrompue reste récupérable même sans historique,
+                        // comme au chargement du journal.
+                        state
+                            .jobs
+                            .iter()
+                            .filter(|job| !job.recovery)
+                            .map(|job| job.id)
+                            .collect::<std::collections::HashSet<_>>()
+                    })
+                };
+                if let Some(finished) = finished {
+                    self.discard_jobs(Some(&finished))?;
                 }
                 self.save()?;
                 {
@@ -922,17 +1113,35 @@ impl Engine {
                 self.checkpoint_history()?;
                 Ok(json!({"ok":true}))
             }
-            _ => Err("Commande inconnue".into()),
+            _ => Err("Unknown command".into()),
         }
     }
     /// Modifie un lot s’il existe encore et réveille les travailleurs en attente.
     /// Cette méthode ne persiste pas à elle seule les changements.
-    fn update(&self, id: u64, update: impl FnOnce(&mut Job)) {
+    fn update(&self, id: u64, update: impl FnOnce(&mut snapshot::TrackedJob)) {
         let mut state = self.shared.state.lock().unwrap();
         if let Some(index) = state.job_position(id) {
             update(&mut state.jobs[index]);
         }
         self.shared.wake.notify_all();
+    }
+    /// Modifie une seule ligne : ni le journal ni l’interface ne relisent le reste du lot.
+    /// Aucun réveil : la fin de branche débloque les lots suivants, et réveiller le travailleur
+    /// inactif à chaque étape lui faisait recalculer toute la file sous le verrou.
+    fn update_entry(&self, id: u64, index: usize, update: impl FnOnce(&mut Entry)) {
+        let mut state = self.shared.state.lock().unwrap();
+        if let Some(position) = state.job_position(id) {
+            if let Some(entry) = state.jobs[position].entry_mut(index) {
+                update(entry);
+            }
+        }
+    }
+    /// Reporte l’état des lignes sur leurs dossiers, sans marquer le lot entier comme modifié.
+    fn finish_directories(&self, id: u64) {
+        let mut state = self.shared.state.lock().unwrap();
+        if let Some(position) = state.job_position(id) {
+            state.jobs[position].finish_directories();
+        }
     }
     /// Publie les compteurs sans réveiller les attentes de pause ou l’ordonnanceur.
     fn progress(&self, id: u64, index: usize, counter: snapshot::Counter, value: u64) {
@@ -943,50 +1152,24 @@ impl Engine {
     }
     /// Ne pas attribuer comme suffixe un nom déjà prévu par un autre fichier de la file.
     fn available_queued_name(&self, id: u64, index: usize, path: &Path) -> Result<PathBuf, String> {
-        let (reserved, normalized_parent) = {
+        let normalized_parent = {
             let state = self.shared.state.lock().unwrap();
-            let mut reserved = std::collections::HashSet::new();
-            for job in &state.jobs {
-                for (i, e) in job.entries.iter().enumerate() {
-                    if job.id == id && i == index {
-                        continue;
-                    }
-                    if terminal(&e.state)
-                        || e.state == TransferState::Skipped
-                        || e.hidden
-                        || e.cancel
-                    {
-                        continue;
-                    }
-                    reserved.insert(e.destination.clone());
-                    if let Some(key) = job.destination_keys.as_ref().and_then(|keys| keys.get(i)) {
-                        reserved.insert(key.clone());
-                    }
-                }
-                if job.state == TransferState::Scanning {
-                    for source in &job.sources {
-                        if let Some(name) = source.file_name() {
-                            reserved.insert(job.destination.join(name));
-                        }
-                    }
-                }
-            }
-            let parent = state
+            state
                 .jobs
                 .iter()
                 .find(|j| j.id == id)
                 .and_then(|j| j.destination_keys.as_ref())
                 .and_then(|keys| keys.get(index))
                 .and_then(|key| key.parent())
-                .map(Path::to_path_buf);
-            (reserved, parent)
+                .map(Path::to_path_buf)
         };
         available_name(path, |candidate| {
-            reserved.contains(candidate)
+            let mut state = self.shared.state.lock().unwrap();
+            staging::queued(&mut state, (id, index), candidate)
                 || normalized_parent.as_ref().is_some_and(|parent| {
-                    candidate
-                        .file_name()
-                        .is_some_and(|name| reserved.contains(&parent.join(name)))
+                    candidate.file_name().is_some_and(|name| {
+                        staging::queued(&mut state, (id, index), &parent.join(name))
+                    })
                 })
         })
     }
@@ -1008,19 +1191,19 @@ impl Engine {
             .and_then(|mut keys| keys.pop());
         let mut state = self.shared.state.lock().unwrap();
         if let Some(job) = state.jobs.iter_mut().find(|j| j.id == id) {
-            job.entries[index].destination = destination.to_path_buf();
-            if let (Some(keys), Some(key)) = (&mut job.destination_keys, key) {
-                if let Some(current) = keys.get_mut(index) {
-                    *current = key;
-                }
-            } else {
-                job.destination_keys = None;
+            // Marquer une seule ligne : réécrire tout le lot à chaque conflit serait quadratique.
+            if let Some(entry) = job.entry_mut(index) {
+                entry.destination = destination.to_path_buf();
             }
+            let names = [Some(destination.to_path_buf()), key.clone()];
+            job.set_destination_key(index, key);
+            state.planned.add(id, names.into_iter().flatten());
             state.row_layout = None;
         }
     }
     /// Énumère une source en profondeur, parents avant enfants, sans suivre les liens.
-    /// Enregistre l’identité initiale des éléments et refuse les types spéciaux.
+    /// Enregistre l’identité initiale des éléments ; un élément illisible ou d’un type spécial
+    /// devient une ligne en erreur, sans empêcher le transfert de ses voisins.
     fn scan(
         &self,
         id: u64,
@@ -1058,6 +1241,7 @@ impl Engine {
         }
         let mut pending = vec![Task::Entry(source.into(), destination.into())];
         while let Some(task) = pending.pop() {
+            let root = matches!(task, Task::Entry(..));
             let (source, destination) = match task {
                 Task::Entry(source, destination) => (source, destination),
                 Task::Children(mut children, destination) => {
@@ -1080,9 +1264,14 @@ impl Engine {
                 }
             }
             if source.to_str().is_none() || destination.to_str().is_none() {
-                return Err(
-                    "Nom de fichier non UTF-8 : cette version ne le prend pas en charge".into(),
-                );
+                // Le protocole et le journal sont en UTF-8 : afficher un nom approché, jamais utilisé pour copier.
+                let shown = |path: &Path| PathBuf::from(path.to_string_lossy().into_owned());
+                entries.push(Entry::unscanned(
+                    &shown(source),
+                    &shown(destination),
+                    NAME_NOT_UTF8.into(),
+                ));
+                continue;
             }
             let name = source
                 .file_name()
@@ -1091,42 +1280,48 @@ impl Engine {
             if !rules.include_hidden && name.starts_with('.') {
                 continue;
             }
-            let meta =
-                fs::symlink_metadata(source).map_err(|e| format!("{} : {e}", source.display()))?;
+            reconnect::clear_io();
+            let meta = match fs::symlink_metadata(source) {
+                Ok(meta) => meta,
+                Err(error) => {
+                    let error = format!("{} : {}", source.display(), reconnect::io_error(error));
+                    // Une racine absente ou un volume débranché concerne le lot entier.
+                    if root {
+                        return Err(error);
+                    }
+                    self.check_connection(id)?;
+                    entries.push(Entry::unscanned(source, destination, error));
+                    continue;
+                }
+            };
             if rules.excludes(name, meta.is_dir()) {
                 continue;
             }
-            let kind = source_kind(&meta).ok_or_else(|| {
-                format!("Fichier spécial non pris en charge : {}", source.display())
-            })?;
+            let Some(kind) = source_kind(&meta) else {
+                let error = format!("Unsupported special file: {}", source.display());
+                entries.push(Entry::unscanned(source, destination, error));
+                continue;
+            };
+            // Lire le dossier avant de l’ajouter : illisible, il ne doit pas créer une cible vide annoncée OK.
+            let mut children = Vec::new();
+            if kind == "directory" {
+                match fs::read_dir(source).and_then(Iterator::collect::<Result<Vec<_>, _>>) {
+                    Ok(found) => children = found,
+                    Err(error) => {
+                        let error = reconnect::io_error(error);
+                        self.check_connection(id)?;
+                        let error = format!("Source folder {}: {error}", source.display());
+                        entries.push(Entry::unscanned(source, destination, error));
+                        continue;
+                    }
+                }
+            }
             entries.push(Entry {
-                paused: false,
-                hidden: false,
-                cancel: false,
                 identity: (meta.dev(), meta.ino()),
-                source: source.into(),
-                destination: destination.into(),
-                kind: kind.into(),
                 size: if kind == "file" { meta.len() } else { 0 },
-                copied: 0,
-                verified: 0,
-                properties: None,
-                fast_move_check: None,
-                md5_source: None,
-                md5_destination: None,
-                interrupted: false,
-                resume_checking: false,
-                resume_checked: 0,
-                resumed_from: 0,
-                state: TransferState::Waiting,
-                error: String::new(),
-                undo: None,
+                ..Entry::new(source, destination, kind)
             });
             if kind == "directory" {
-                let mut children = fs::read_dir(source)
-                    .map_err(|e| e.to_string())?
-                    .collect::<Result<Vec<_>, _>>()
-                    .map_err(|e| e.to_string())?;
                 sort_children(&mut children);
                 // Garder l’itérateur évite deux chemins complets supplémentaires par frère en attente.
                 pending.push(Task::Children(children.into_iter(), destination.into()));
@@ -1136,19 +1331,32 @@ impl Engine {
     }
     /// Vérifie l’arrêt et la pause à l’échelle du lot.
     fn checkpoint(&self, id: u64) -> Result<(), String> {
-        self.checkpoint_for(id, None)
+        self.checkpoint_for(id, None, false)
     }
     /// Ajoute au contrôle du lot les demandes de pause et d’annulation d’une ligne.
     fn checkpoint_entry(&self, id: u64, index: usize) -> Result<(), String> {
-        self.checkpoint_for(id, Some(index))
+        self.checkpoint_for(id, Some(index), false)
+    }
+    /// Contrôle des seules étapes où la ligne peut être rendue sans rien perdre.
+    fn checkpoint_or_yield(&self, id: u64, index: usize) -> Result<(), String> {
+        self.checkpoint_for(id, Some(index), true)
     }
     /// Attend sur la condition de réveil tant qu’une pause s’applique. L’annulation
     /// est vérifiée avant la pause pour pouvoir arrêter un transfert déjà suspendu.
-    fn checkpoint_for(&self, id: u64, index: Option<usize>) -> Result<(), String> {
+    fn checkpoint_for(&self, id: u64, index: Option<usize>, yielding: bool) -> Result<(), String> {
         let mut state = self.shared.state.lock().unwrap();
         loop {
             if checkpoint_ready(&state, id, index)? {
                 return Ok(());
+            }
+            if state.yield_wanted() {
+                // Une étape courte déjà engagée se termine : l’abandonner au milieu serait moins sûr,
+                // et attendre bloquerait la restauration ou la ligne reprise.
+                return if yielding {
+                    Err(YIELDED.into())
+                } else {
+                    Ok(())
+                };
             }
             state = self
                 .shared
@@ -1172,15 +1380,15 @@ impl Engine {
     fn work(&self) {
         loop {
             // Sélection et réservation restent atomiques sous state pour éviter le double départ du même lot.
-            let (job, rollback, plan, row_revision) = {
+            let (job, rollback, plan, roots, row_revision) = {
                 let mut state = self.shared.state.lock().unwrap();
                 loop {
                     if self.shared.stop.load(std::sync::atomic::Ordering::SeqCst) {
                         return;
                     }
                     if let Some((id, rollback)) = scheduling::next(&mut state) {
-                        let (plan, row_revision) = if rollback {
-                            (Vec::new(), state.row_revision)
+                        let (plan, roots, row_revision) = if rollback {
+                            (Vec::new(), Default::default(), state.row_revision)
                         } else {
                             row_queue::branch(&mut state, id)
                         };
@@ -1202,16 +1410,16 @@ impl Engine {
                         let sequence = state.next_execution_order;
                         let job = state.jobs.iter_mut().find(|j| j.id == id).unwrap();
                         if starting {
-                            job.execution_order = sequence;
+                            job.set_execution_order(sequence);
                         }
-                        job.state = if rollback {
+                        job.set_state(if rollback {
                             TransferState::Undoing
                         } else {
                             TransferState::Running
-                        };
+                        });
                         let job = job.snapshot();
                         state.active.insert(id, job.disks.clone());
-                        break (job, rollback, plan, row_revision);
+                        break (job, rollback, plan, roots, row_revision);
                     }
                     state = self.shared.wake.wait(state).unwrap();
                 }
@@ -1219,49 +1427,38 @@ impl Engine {
             if rollback {
                 let id = job.id;
                 self.rollback(job);
+                let _finalization = completion::Activity::new(self.clone(), false);
                 self.release_worker(id);
+                self.finish_deferred_cleanup();
                 continue;
             }
             // Un refus précède toute création de dossier ou fichier du lot.
             if job.verify_space {
                 if let Err(error) = self.check_queue_space(job.id) {
-                    self.update(job.id, |current| {
-                        current.state = if current.cancel {
-                            TransferState::Cancelled
-                        } else {
-                            TransferState::Error
-                        };
-                        current.error = if current.cancel {
-                            String::new()
-                        } else {
-                            error.clone()
-                        };
-                        for entry in &mut current.entries {
-                            if !terminal(&entry.state) && entry.state != TransferState::Skipped {
-                                entry.state = if current.cancel || entry.cancel {
-                                    TransferState::Cancelled
-                                } else {
-                                    TransferState::Error
-                                };
-                                entry.error = if current.cancel || entry.cancel {
-                                    String::new()
-                                } else {
-                                    error.clone()
-                                };
-                            }
-                        }
-                    });
+                    self.refuse_space(job.id, error);
                     let _ = self.save();
                     self.release_worker(job.id);
                     continue;
                 }
             }
-            self.update(job.id, |j| j.state = TransferState::Running);
+            self.update(job.id, |j| j.set_state(TransferState::Running));
             let mut had_error = job.entries.iter().any(|e| e.state == TransferState::Error);
             let mut requeue = false;
+            let mut folders = FolderPace::default();
             let mut completed_trees = Vec::<std::ops::Range<usize>>::new();
+            let branch_clock = std::time::Instant::now();
+            let first_root = plan.first().copied();
             for index in plan {
                 let entry = &job.entries[index];
+                // Entre deux branches, rendre la main comme si chacune avait été réservée seule.
+                if Some(index) != first_root
+                    && roots.contains(&index)
+                    && (branch_clock.elapsed() >= row_queue::BRANCH_SLICE
+                        || row_queue::must_yield(&self.shared.state.lock().unwrap(), job.id))
+                {
+                    requeue = true;
+                    break;
+                }
                 if completed_trees.iter().any(|range| range.contains(&index)) {
                     continue;
                 }
@@ -1269,48 +1466,77 @@ impl Engine {
                     requeue = true;
                     break;
                 }
-                if self.checkpoint(job.id).is_err() {
+                // Annulation ou mise de côté : la fin de boucle distingue ce qui reste en attente.
+                if self.checkpoint_for(job.id, None, true).is_err() {
                     break;
                 }
                 let skipped = {
                     let mut state = self.shared.state.lock().unwrap();
+                    let suspended = {
+                        let current = state.jobs.iter().find(|j| j.id == job.id).unwrap();
+                        !state.row_ready(current, &current.entries[index])
+                    };
                     let current = state.jobs.iter_mut().find(|j| j.id == job.id).unwrap();
-                    let e = &mut current.entries[index];
-                    if e.paused && !e.cancel {
-                        true
-                    } else if e.cancel
-                        || e.hidden
-                        || terminal(&e.state)
-                        || e.state == TransferState::Skipped
-                    {
-                        if !terminal(&e.state) && e.state != TransferState::Skipped {
-                            e.state = TransferState::Cancelled;
-                        }
-                        true
+                    let e = &current.entries[index];
+                    let ended = terminal(&e.state) || e.state == TransferState::Skipped;
+                    let (skipped, next) = if suspended && !e.cancel {
+                        (true, None)
+                    } else if e.cancel || e.hidden || ended {
+                        (true, (!ended).then_some(TransferState::Cancelled))
+                    } else if e.state == TransferState::Conflict {
+                        (true, None)
                     } else {
-                        e.state = TransferState::Running;
-                        false
+                        (false, Some(TransferState::Running))
+                    };
+                    if let Some(next) = next {
+                        if let Some(entry) = current.entry_mut(index) {
+                            entry.state = next;
+                        }
                     }
+                    skipped
                 };
                 if skipped {
-                    self.update(job.id, finish_directories);
+                    folders.run(|| self.finish_directories(job.id));
                     continue;
                 }
 
                 let result =
                     self.copy_entry(job.id, index, entry, job.mode == "move", job.verify_md5);
+                // Refus reçu avant toute écriture : la ligne redevient simplement en attente.
+                let result = match result {
+                    Err(error) if error == YIELDED => {
+                        self.update_entry(job.id, index, |entry| {
+                            entry.state = TransferState::Waiting;
+                            entry.resume_checking = false;
+                        });
+                        Ok(EntryOutcome::Yielded)
+                    }
+                    result => result,
+                };
                 if let Ok(EntryOutcome::TreeComplete(end)) = &result {
                     completed_trees.push(index..*end);
                 }
-                if matches!(result, Ok(EntryOutcome::Requeue)) {
+                if matches!(result, Ok(EntryOutcome::Requeue | EntryOutcome::Yielded)) {
                     requeue = true;
                     break;
                 }
-                if let Err(error) = result {
-                    if self.park_disconnected(job.id, index, &error) {
+                if matches!(result, Ok(EntryOutcome::Undecided)) {
+                    folders.run(|| self.finish_directories(job.id));
+                    continue;
+                }
+                if let Err(error) = &result {
+                    if self.park_disconnected(job.id, index, error) {
                         requeue = true;
                         break;
                     }
+                }
+                {
+                    let mut state = self.shared.state.lock().unwrap();
+                    if let Some(position) = state.job_position(job.id) {
+                        state.jobs[position].forget_resolution(index);
+                    }
+                }
+                if let Err(error) = result {
                     let cancelled = self
                         .shared
                         .state
@@ -1340,42 +1566,52 @@ impl Engine {
                             index + 1
                         };
                         completed_trees.push(index..end);
-                        for current in &mut j.entries[index..end] {
-                            current.state = if cancelled {
-                                TransferState::Cancelled
-                            } else {
-                                TransferState::Error
-                            };
-                            current.error = error.clone();
+                        for index in index..end {
+                            if let Some(current) = j.entry_mut(index) {
+                                current.state = if cancelled {
+                                    TransferState::Cancelled
+                                } else {
+                                    TransferState::Error
+                                };
+                                current.error = error.clone();
+                            }
                         }
                     });
                 }
-                self.update(job.id, finish_directories);
+                folders.run(|| self.finish_directories(job.id));
             }
+            self.finish_directories(job.id);
             // Une demande peut contenir plusieurs racines séparées par celles d’autres demandes.
             // Rendre la réservation à chaque branche permet de respecter cet ordre sans interrompre un fichier.
             if !requeue {
-                let state = self.shared.state.lock().unwrap();
-                if let Some(current) = state.jobs.iter().find(|j| j.id == job.id) {
-                    requeue = !current.cancel
-                        && current
-                            .entries
-                            .iter()
-                            .any(|e| e.state == TransferState::Waiting && !e.hidden && !e.cancel);
+                // Décider et écrire sous le même verrou : une réponse reçue entre les deux serait effacée,
+                // et le lot resterait en conflit sans que rien ne le relance.
+                let mut state = self.shared.state.lock().unwrap();
+                if let Some(left) = row_queue::remaining(&mut state, job.id) {
+                    if let Some(position) = state.job_position(job.id) {
+                        let current = &mut state.jobs[position];
+                        if current.state != TransferState::DeviceWaiting {
+                            current.set_state(left);
+                        }
+                    }
+                    drop(state);
+                    self.release_worker(job.id);
+                    continue;
                 }
             }
             // Un EXDEV inattendu libère d’abord l’exception de parallélisme ; le lot reprendra en copie classique.
             if requeue {
                 self.update(job.id, |current| {
                     if current.state != TransferState::DeviceWaiting {
-                        current.state = TransferState::Waiting;
+                        current.set_state(TransferState::Waiting);
                     }
                 });
                 self.release_worker(job.id);
                 continue;
             }
             // Les dossiers source sont retirés à la fin, en ordre inverse, et seulement s’ils sont vides.
-            if job.mode == "move" && !had_error {
+            // Chacun attend son propre contenu : une erreur ailleurs dans le lot ne le retient pas.
+            if job.mode == "move" {
                 for (index, entry) in job.entries.iter().enumerate().rev() {
                     if entry.kind != "directory" {
                         continue;
@@ -1424,21 +1660,23 @@ impl Engine {
                         break;
                     }
                     match undo::Stamp::read(&entry.source) {
-                        Ok(stamp) => record.source_stamp = Some(stamp),
+                        Ok(stamp) => {
+                            record.source_stamp = Some(stamp.with_date(record.folder_date));
+                        }
                         Err(error) => {
                             if self.park_disconnected(job.id, index, &error) {
                                 requeue = true;
                                 break;
                             }
                             had_error = true;
-                            self.update(job.id, |j| j.entries[index].error = error);
+                            self.fail_entry(job.id, index, error);
                             continue;
                         }
                     }
                     record.source_dir_removed = true;
                     if let Err(error) = self.record(job.id, index, record.clone()) {
                         had_error = true;
-                        self.update(job.id, |j| j.entries[index].error = error);
+                        self.fail_entry(job.id, index, error);
                         continue;
                     }
                     let result = fs::symlink_metadata(&entry.source).and_then(|meta| {
@@ -1458,11 +1696,7 @@ impl Engine {
                                 break;
                             }
                             had_error = true;
-                            self.update(job.id, |j| {
-                                j.entries[index].state = TransferState::Error;
-                                j.entries[index].error =
-                                    format!("Dossier source conservé : {error}");
-                            });
+                            self.fail_entry(job.id, index, format!("Source folder kept: {error}"));
                         }
                     }
                 }
@@ -1471,8 +1705,9 @@ impl Engine {
                 self.release_worker(job.id);
                 continue;
             }
+            self.date_directories(job.id);
             self.update(job.id, |j| {
-                finish_directories(j);
+                directories::finish(j);
                 j.resume_pending = false;
                 for entry in &mut j.entries {
                     entry.resume_checking = false;
@@ -1480,7 +1715,7 @@ impl Engine {
                 if j.cancel {
                     j.state = TransferState::Cancelled;
                     for entry in &mut j.entries {
-                        if ["waiting", "running", "verifying"].contains(&entry.state.as_str()) {
+                        if !terminal(&entry.state) && entry.state != TransferState::Skipped {
                             entry.state = TransferState::Cancelled;
                         }
                     }
@@ -1516,40 +1751,160 @@ impl Engine {
             }
         }
     }
-    /// Attend une décision de remplacement, renommage ou saut de fichier.
-    /// Respecte aussi les pauses et annulations pendant l’attente du choix utilisateur.
-    fn conflict(&self, id: u64, index: usize) -> Result<String, String> {
+    /// Un manque de place n’arrête que ce qui allait être écrit : une ligne en pause ou en conflit
+    /// n’a pas été comptée et garde son état, son lot étant contrôlé de nouveau à son tour.
+    fn refuse_space(&self, id: u64, error: String) {
         let mut state = self.shared.state.lock().unwrap();
-        loop {
-            let globally_paused = state.paused;
-            let job = state
-                .jobs
-                .iter_mut()
-                .find(|j| j.id == id)
-                .ok_or("Operation absent")?;
-            if job.cancel || job.entries[index].cancel {
-                return Err("Canceled".into());
-            }
-            if globally_paused || job.paused || job.entries[index].paused {
-                state = self.shared.wake.wait(state).unwrap();
+        let Some(position) = state.job_position(id) else {
+            return;
+        };
+        let job = &state.jobs[position];
+        let parked = job
+            .entries
+            .iter()
+            .map(|entry| {
+                entry.pending()
+                    && (entry.state == TransferState::Conflict || !state.row_ready(job, entry))
+            })
+            .collect::<Vec<_>>();
+        let partial = !job.cancel
+            && (job.entries.iter().zip(&parked))
+                .any(|(entry, parked)| *parked && entry.kind != "directory");
+        let job = &mut state.jobs[position];
+        let cancelled = job.cancel;
+        for (entry, parked) in job.entries.iter_mut().zip(parked) {
+            if terminal(&entry.state) || entry.state == TransferState::Skipped {
                 continue;
             }
-            if let Some(action) = job.resolution.take() {
-                job.entries[index].state = TransferState::Running;
-                return Ok(action);
+            // Les lignes gardées ont encore besoin de leurs dossiers.
+            if partial && !entry.cancel && (parked || entry.kind == "directory") {
+                continue;
             }
-            if job.policy != "ask" {
-                let policy = job.policy.clone();
-                if policy == "newer" {
-                    let entry = job.entries[index].clone();
-                    drop(state);
-                    return conflicts::newer(&entry.source, &entry.destination).map(str::to_owned);
-                }
-                return Ok(policy);
-            }
-            job.entries[index].state = TransferState::Conflict;
-            state = self.shared.wake.wait(state).unwrap();
+            let refused = !cancelled && !entry.cancel;
+            entry.state = if refused {
+                TransferState::Error
+            } else {
+                TransferState::Cancelled
+            };
+            entry.error = if refused {
+                error.clone()
+            } else {
+                String::new()
+            };
         }
+        if partial {
+            if let Some(left) = row_queue::remaining(&mut state, id) {
+                state.jobs[position].set_state(left);
+            }
+            return;
+        }
+        job.state = if cancelled {
+            TransferState::Cancelled
+        } else {
+            TransferState::Error
+        };
+        job.error = if cancelled { String::new() } else { error };
+    }
+    /// Écrire dans un dossier change sa date : la rétablir une fois son contenu en place.
+    fn date_directories(&self, id: u64) {
+        let folders = {
+            let state = self.shared.state.lock().unwrap();
+            let Some(position) = state.job_position(id) else {
+                return;
+            };
+            state.jobs[position]
+                .entries
+                .iter()
+                .filter(|entry| entry.kind == "directory")
+                .filter_map(|entry| {
+                    let record = entry.undo.as_ref().filter(|record| !record.reverted)?;
+                    Some((
+                        entry.destination.clone(),
+                        record.result.clone()?,
+                        record.folder_date?,
+                    ))
+                })
+                .collect::<Vec<_>>()
+        };
+        for (path, stamp, date) in folders {
+            stamp.date_directory(&path, date);
+        }
+    }
+    /// Une ligne en échec porte toujours son message et son état : elle ne reste jamais affichée OK.
+    fn fail_entry(&self, id: u64, index: usize, error: String) {
+        self.update_entry(id, index, |entry| {
+            entry.state = TransferState::Error;
+            entry.error = error;
+        });
+    }
+    /// Donne la réponse au conflit d’une ligne : décision ponctuelle, puis politique du lot.
+    /// `None` met la ligne de côté : le travailleur et son disque servent les autres fichiers,
+    /// et la réponse de l’utilisateur la remettra en attente.
+    fn conflict(&self, id: u64, index: usize) -> Result<Option<String>, String> {
+        let mut state = self.shared.state.lock().unwrap();
+        let position = state.job_position(id).ok_or("Operation absent")?;
+        let job = &mut state.jobs[position];
+        if job.cancel || job.entries[index].cancel {
+            return Err("Canceled".into());
+        }
+        if let Some(action) = job.resolutions.get(&index) {
+            return Ok(Some(action.clone()));
+        }
+        match job.policy.as_str() {
+            "ask" => {
+                if let Some(entry) = job.entry_mut(index) {
+                    entry.state = TransferState::Conflict;
+                }
+                Ok(None)
+            }
+            "newer" => {
+                let (source, destination) = (
+                    job.entries[index].source.clone(),
+                    job.entries[index].destination.clone(),
+                );
+                drop(state);
+                conflicts::newer(&source, &destination).map(|action| Some(action.to_owned()))
+            }
+            policy => Ok(Some(policy.to_owned())),
+        }
+    }
+    /// Un saut demandé reste valable même si le fichier gênant a disparu entre-temps.
+    fn skip_requested(&self, id: u64, index: usize) -> bool {
+        let state = self.shared.state.lock().unwrap();
+        state
+            .job_position(id)
+            .and_then(|position| state.jobs[position].resolutions.get(&index))
+            .is_some_and(|action| action == "skip")
+    }
+    /// Garde les octets déjà copiés et rend la ligne à la file. Sans point de reprise possible
+    /// (services distants), le temporaire est retiré et ce fichier repartira du début.
+    fn yield_copy(
+        &self,
+        (id, index): (u64, usize),
+        effective: &Entry,
+        output: &fs::File,
+        mut record: undo::Record,
+        (total, hash): (u64, &md5::Context),
+        mut cleanup: reconnect::CopyTemp,
+    ) -> Result<EntryOutcome, String> {
+        let kept = record.resume.is_some();
+        if kept {
+            // Retirer la fin du dernier bloc interrompu, ou matérialiser un trou final.
+            output.set_len(total).map_err(reconnect::io_error)?;
+            self.save_copy_point((id, index), effective, output, &mut record, total, hash)?;
+            cleanup.keep();
+        }
+        drop(cleanup);
+        self.update_entry(id, index, |entry| {
+            entry.state = TransferState::Waiting;
+            entry.verified = 0;
+            if !kept {
+                entry.copied = 0;
+                entry.undo = None;
+            }
+        });
+        self.save()?;
+        Ok(EntryOutcome::Yielded)
     }
     /// Prépare et journalise une copie dans un fichier privé sur le disque cible.
     /// Le résultat est publié après les vérifications ; en mode déplacement,
@@ -1565,11 +1920,11 @@ impl Engine {
         reconnect::clear_io();
         self.check_connection(id)?;
         let io = reconnect::io_error;
-        self.checkpoint_entry(id, index)?;
+        self.checkpoint_or_yield(id, index)?;
         safe_parents(&entry.destination)?;
         let properties = self.capture_properties(id, &entry.source);
         if properties.is_some() {
-            self.update(id, |job| job.entries[index].properties = None);
+            self.update_entry(id, index, |entry| entry.properties = None);
         }
         if moving
             && properties
@@ -1587,7 +1942,7 @@ impl Engine {
             }
             // Comme pour les fichiers et les liens, l’identité du dossier doit encore correspondre à l’analyse.
             let source = fs::symlink_metadata(&entry.source)
-                .map_err(|error| format!("Dossier source {} : {error}", entry.source.display()))?;
+                .map_err(|error| format!("Source folder {}: {error}", entry.source.display()))?;
             if source_kind(&source) != Some("directory")
                 || (source.dev(), source.ino()) != entry.identity
             {
@@ -1601,16 +1956,36 @@ impl Engine {
                 }
                 Err(error) if error.kind() == std::io::ErrorKind::NotFound => {
                     let temp = undo::private_directory(
-                        entry.destination.parent().ok_or("Dossier parent absent")?,
+                        entry.destination.parent().ok_or("Parent folder missing")?,
                         "dir",
                     )?;
                     let stamp = undo::Stamp::read(&temp)?;
                     // Le nettoyage ne doit jamais retirer un dossier arrivé à la place du nôtre.
                     let cleanup = Temp::new(temp.clone(), stamp.clone());
+                    // Régler les droits avant la publication : le dossier n’apparaît jamais à moitié préparé.
+                    use std::os::unix::fs::PermissionsExt;
+                    let directory = fs::File::open(&temp).map_err(io)?;
+                    let mut folder_date = None;
+                    if !fast_move::descriptor_is_kio_fuse(&directory) {
+                        // Reprendre les droits de la source sans jamais les élargir au groupe ni aux
+                        // autres. Le propriétaire garde l’accès nécessaire pour y copier la suite.
+                        // Un dossier partagé transmet son groupe par setgid : garder ce bit hérité.
+                        let inherited = directory.metadata().map_err(io)?.mode() & 0o2000;
+                        directory
+                            .set_permissions(fs::Permissions::from_mode(
+                                source.mode() & 0o777 | 0o700 | inherited,
+                            ))
+                            .map_err(io)?;
+                        if let Ok(original) = fs::File::open(&entry.source) {
+                            properties::copy_user_attributes(&original, &directory);
+                        }
+                        folder_date = Some((source.mtime(), source.mtime_nsec()));
+                    }
                     let mut record = undo::Record {
                         staging: Some(temp.clone()),
                         staging_stamp: Some(stamp.clone()),
                         result: Some(stamp),
+                        folder_date,
                         ..Default::default()
                     };
                     self.record(id, index, record.clone())?;
@@ -1625,13 +2000,6 @@ impl Engine {
                             .map_err(std::io::Error::other)
                     })
                     .map_err(io)?;
-                    use std::os::unix::fs::PermissionsExt;
-                    let directory = fs::File::open(&entry.destination).map_err(io)?;
-                    if !fast_move::descriptor_is_kio_fuse(&directory) {
-                        directory
-                            .set_permissions(fs::Permissions::from_mode(0o755))
-                            .map_err(io)?;
-                    }
                 }
                 Err(error) => return Err(error.to_string()),
             }
@@ -1642,7 +2010,7 @@ impl Engine {
                     );
                 }
             }
-            self.update(id, |j| j.entries[index].state = TransferState::Running);
+            self.update_entry(id, index, |entry| entry.state = TransferState::Running);
             return Ok(EntryOutcome::Complete);
         }
         let fast = moving
@@ -1671,10 +2039,15 @@ impl Engine {
             .and_then(|record| record.resume.as_ref())
             .is_some_and(|point| point.replace);
         let mut renamed = false;
-        if prior.is_none() && fs::symlink_metadata(&destination).is_ok() {
-            match self.conflict(id, index)?.as_str() {
+        if prior.is_none()
+            && (fs::symlink_metadata(&destination).is_ok() || self.skip_requested(id, index))
+        {
+            let Some(action) = self.conflict(id, index)? else {
+                return Ok(EntryOutcome::Undecided);
+            };
+            match action.as_str() {
                 "skip" => {
-                    self.update(id, |j| j.entries[index].state = TransferState::Skipped);
+                    self.update_entry(id, index, |entry| entry.state = TransferState::Skipped);
                     return Ok(EntryOutcome::Complete);
                 }
                 "replace" => {
@@ -1687,7 +2060,7 @@ impl Engine {
                 _ => unreachable!(),
             }
         }
-        self.checkpoint_entry(id, index)?;
+        self.checkpoint_or_yield(id, index)?;
         loop {
             self.reserve_destination(id, index, &destination)?;
             // Le voisin attendu peut avoir publié ce suffixe pendant l’attente : en choisir un autre.
@@ -1699,7 +2072,7 @@ impl Engine {
         }
         let parent = destination
             .parent()
-            .ok_or("Destination sans dossier parent")?;
+            .ok_or("Destination has no parent folder")?;
         let mut effective = entry.clone();
         effective.destination = destination.clone();
         // Recontrôler le fichier juste avant son allocation : d’autres logiciels peuvent remplir le disque.
@@ -1748,7 +2121,25 @@ impl Engine {
             record.source_stamp = Some(undo::Stamp::read(&entry.source)?);
         }
         self.set_destination(id, index, &destination);
-        self.record(id, index, record.clone())?;
+        let resume_enabled = self
+            .shared
+            .state
+            .lock()
+            .unwrap()
+            .jobs
+            .iter()
+            .find(|job| job.id == id)
+            .is_some_and(|job| job.resume_enabled);
+        // Le point initial ne promet aucun octet : l’écrire avec l’identité du temporaire évite
+        // un second enregistrement et deux synchronisations du disque cible par fichier.
+        let initial_point =
+            entry.kind == "file" && (resume_enabled || !output_is_kio) && record.resume.is_none();
+        if initial_point {
+            record.resume = Some(resume::Point::initial(&effective, replace)?);
+        }
+        // Rien n’est encore publié ni remplacé : le prochain enregistrement durable couvre celui-ci.
+        self.update_entry(id, index, |entry| entry.undo = Some(record.clone()));
+        self.save_deferred()?;
         let source_metadata;
         if entry.kind == "link" {
             source_metadata = fs::symlink_metadata(&entry.source).map_err(io)?;
@@ -1782,42 +2173,36 @@ impl Engine {
             }
             source_metadata = meta.clone();
             if !meta.is_file() {
-                return Err("La source n’est plus un fichier ordinaire".into());
+                return Err("The source is no longer a regular file".into());
             }
             // La source peut avoir changé de taille pendant son attente, avant l’ouverture effective.
-            self.update(id, |job| job.entries[index].size = meta.len());
-            let resume_enabled = self
-                .shared
-                .state
-                .lock()
-                .unwrap()
-                .jobs
-                .iter()
-                .find(|job| job.id == id)
-                .is_some_and(|job| job.resume_enabled);
-            if (resume_enabled || !output_is_kio) && record.resume.is_none() {
+            self.update_entry(id, index, |entry| entry.size = meta.len());
+            if initial_point {
                 let current = fs::symlink_metadata(&entry.source).map_err(io)?;
                 if !same_version(&meta, &current)
                     || (meta.ctime(), meta.ctime_nsec()) != (current.ctime(), current.ctime_nsec())
                 {
                     return Err("Source changed before the first checkpoint".into());
                 }
-                record.resume = Some(resume::Point::initial(&effective, replace)?);
-                self.save_copy_point(
-                    (id, index),
-                    &effective,
-                    &output,
-                    &mut record,
-                    total,
-                    &undo_hash,
-                )?;
+                if let Some(point) = &record.resume {
+                    point.environment(&effective)?;
+                }
             }
             let mut saved = total;
             let mut point_clock = std::time::Instant::now();
             let mut connection_check = std::time::Instant::now();
             let mut buffer = copy_buffer(meta.len().saturating_sub(total));
-            loop {
-                self.checkpoint_entry(id, index)?;
+            // Garder les zones creuses d’une image disque au lieu d’allouer leurs zéros.
+            let sparse = !output_is_kio && meta.blocks().saturating_mul(512) < meta.len();
+            let mut yielded = false;
+            'copy: loop {
+                match self.checkpoint_or_yield(id, index) {
+                    Err(error) if error == YIELDED => {
+                        yielded = true;
+                        break;
+                    }
+                    result => result?,
+                }
                 if connection_check.elapsed() >= std::time::Duration::from_millis(500) {
                     self.check_connection(id)?;
                     connection_check = std::time::Instant::now();
@@ -1832,17 +2217,35 @@ impl Engine {
                 }
                 // Fractionner le tampon permet les très faibles débits sans retarder les commandes.
                 let mut written = 0;
+                let hole = sparse && buffer[..count].iter().all(|byte| *byte == 0);
                 while written < count {
-                    let budget = self.transfer_budget(id, index, count - written)?;
-                    output
-                        .write_all(&buffer[written..written + budget])
-                        .map_err(io)?;
+                    let budget = match self.transfer_budget(id, index, count - written) {
+                        Err(error) if error == YIELDED => {
+                            yielded = true;
+                            break 'copy;
+                        }
+                        result => result?,
+                    };
+                    if hole {
+                        use std::io::Seek;
+                        output
+                            .seek(std::io::SeekFrom::Current(budget as i64))
+                            .map_err(io)?;
+                    } else {
+                        output
+                            .write_all(&buffer[written..written + budget])
+                            .map_err(io)?;
+                    }
                     written += budget;
                     self.progress(id, index, snapshot::Counter::Copied, total + written as u64);
                 }
                 undo_hash.consume(&buffer[..count]);
                 total += count as u64;
                 if record.resume.is_some() && resume::due(total, saved, point_clock) {
+                    if sparse {
+                        // Un point de reprise exige un fichier au moins aussi long que ses octets validés.
+                        output.set_len(total).map_err(io)?;
+                    }
                     self.save_copy_point(
                         (id, index),
                         &effective,
@@ -1855,12 +2258,31 @@ impl Engine {
                     point_clock = std::time::Instant::now();
                 }
             }
+            if yielded {
+                return self.yield_copy(
+                    (id, index),
+                    &effective,
+                    &output,
+                    record,
+                    (total, &undo_hash),
+                    cleanup,
+                );
+            }
             if total != meta.len() || !same_version(&meta, &source.metadata().map_err(io)?) {
                 return Err("Source changed during copying".into());
             }
+            if sparse {
+                output.set_len(total).map_err(io)?;
+            }
             // Les services KIO n’offrent pas tous chmod/utime ; le contenu est transmis avec leurs droits et dates par défaut.
             if !output_is_kio {
-                output.set_permissions(meta.permissions()).map_err(io)?;
+                use std::os::unix::fs::PermissionsExt;
+                // Avant les droits : une copie en lecture seule n’accepterait plus d’attribut.
+                properties::copy_user_attributes(&source, &output);
+                let mode = copied_mode(&meta, &output.metadata().map_err(io)?, moving);
+                output
+                    .set_permissions(fs::Permissions::from_mode(mode))
+                    .map_err(io)?;
                 if let Ok(modified) = meta.modified() {
                     output
                         .set_times(fs::FileTimes::new().set_modified(modified))
@@ -1868,7 +2290,7 @@ impl Engine {
                 }
             }
             // Un seul acquittement final couvre données, permissions et dates avant le journal.
-            if record.resume.is_some() {
+            if record.resume.is_some() && total - saved >= resume::FINAL_POINT_BYTES {
                 self.save_copy_point(
                     (id, index),
                     &effective,
@@ -1880,21 +2302,35 @@ impl Engine {
             } else {
                 output.sync_all().map_err(io)?;
             }
-            record.digest = Some(format!("{:x}", undo_hash.finalize()));
+            record.digest = Some(format!("{:x}", undo_hash.clone().finalize()));
             // La source et le temporaire sont relus avant publication, et donc avant suppression de la source.
             if verify_md5 {
-                self.update(id, |j| j.entries[index].state = TransferState::Verifying);
+                self.update_entry(id, index, |entry| entry.state = TransferState::Verifying);
                 let comparison = compare_md5(&entry.source, &temp, &source_metadata, |read| {
-                    self.checkpoint_entry(id, index)?;
+                    self.checkpoint_or_yield(id, index)?;
                     self.progress(id, index, snapshot::Counter::Verified, read);
                     Ok(())
-                })?;
-                self.update(id, |j| {
-                    j.entries[index].md5_source = Some(comparison.0.clone());
-                    j.entries[index].md5_destination = Some(comparison.1.clone());
+                });
+                let comparison = match comparison {
+                    Err(error) if error == YIELDED => {
+                        record.digest = None;
+                        return self.yield_copy(
+                            (id, index),
+                            &effective,
+                            &output,
+                            record,
+                            (total, &undo_hash),
+                            cleanup,
+                        );
+                    }
+                    result => result?,
+                };
+                self.update_entry(id, index, |entry| {
+                    entry.md5_source = Some(comparison.0.clone());
+                    entry.md5_destination = Some(comparison.1.clone());
                 });
                 if comparison.0 != comparison.1 {
-                    return Err(format!("MD5 différent : source {}, destination {}. Original et destination existante conservés", comparison.0, comparison.1));
+                    return Err(format!("MD5 mismatch: source {}, destination {}. The original and the existing destination were kept", comparison.0, comparison.1));
                 }
             }
         }
@@ -1933,7 +2369,7 @@ impl Engine {
             self.protect_fast_result(id, index, &destination)?;
             let meta = fs::symlink_metadata(&destination).map_err(io)?;
             if meta.is_dir() {
-                return Err("Impossible de remplacer un dossier par un fichier".into());
+                return Err("A folder cannot be replaced with a file".into());
             }
             let backup_dir = undo::private_directory(parent, "undo")?;
             record.backup = Some(backup_dir.join("original"));
@@ -1973,7 +2409,7 @@ impl Engine {
                 self.record(id, index, record.clone())
                     .map_err(std::io::Error::other)
             })
-            .map_err(|error| format!("Publication de la copie (destination conservée) : {error}"))
+            .map_err(|error| format!("Publishing the copy failed (destination kept): {error}"))
         });
         if let Err(error) = publication {
             if let Some(backup) = record.backup.clone() {
@@ -1998,25 +2434,44 @@ impl Engine {
         if moving {
             // The new name must be durable before we remove the only original.
             sync_directory(parent)
-                .map_err(|e| format!("Copie créée ; original conservé, synchronisation du dossier cible impossible : {e}"))?;
+                .map_err(|e| format!("Copy created; the original was kept because the destination folder could not be synchronized: {e}"))?;
             record.source_removed = true;
             self.record(id, index, record.clone())?;
             remove_original(&entry.source, &source_metadata)?;
         }
-        self.update(id, |j| {
-            j.entries[index].destination = destination;
-            j.entries[index].state = TransferState::Done;
-            j.entries[index].interrupted = false;
-            j.entries[index].resume_checking = false;
+        self.update_entry(id, index, |entry| {
+            entry.destination = destination;
+            entry.state = TransferState::Done;
+            entry.interrupted = false;
+            entry.resume_checking = false;
         });
-        self.save()?;
+        if moving || replace {
+            self.save()?;
+        } else {
+            // La publication est déjà journalisée et la source intacte ; la fin du lot reste durable.
+            self.save_deferred()?;
+        }
         Ok(EntryOutcome::Complete)
     }
 }
-/// Déduit les états des dossiers de ceux de leurs descendants, du bas vers le haut.
-/// Ne réactive pas un dossier déjà remis en état.
-fn finish_directories(job: &mut Job) {
-    directories::finish(job);
+/// Le calcul des dossiers parcourt tout le lot : l’espacer selon sa propre durée le borne à
+/// environ un vingtième du temps, tout en restant immédiat dans les lots courants.
+#[derive(Default)]
+struct FolderPace {
+    last: Option<(std::time::Instant, std::time::Duration)>,
+}
+impl FolderPace {
+    fn run(&mut self, refresh: impl FnOnce()) {
+        if self
+            .last
+            .is_some_and(|(end, cost)| end.elapsed() < cost * 20)
+        {
+            return;
+        }
+        let start = std::time::Instant::now();
+        refresh();
+        self.last = Some((std::time::Instant::now(), start.elapsed()));
+    }
 }
 /// État de pause/annulation sous le verrou : aucune E/S ni attente ici.
 fn checkpoint_ready(state: &State, id: u64, index: Option<usize>) -> Result<bool, String> {
@@ -2028,9 +2483,18 @@ fn checkpoint_ready(state: &State, id: u64, index: Option<usize>) -> Result<bool
     if job.cancel || entry.is_some_and(|entry| entry.cancel) {
         return Err("Canceled".into());
     }
-    Ok(!state.paused && !job.paused && entry.is_none_or(|entry| !entry.paused))
+    Ok(match entry {
+        Some(entry) => state.row_ready(job, entry),
+        None => state.job_ready(job),
+    })
 }
 /// Tampon de copie ; la taille maximale reste commune aux copies locales et distantes.
+/// Un exécutable setuid ou setgid ne doit pas gagner les droits de la personne qui le copie.
+/// Comme `mv`, seul un déplacement gardant propriétaire et groupe conserve ces bits.
+fn copied_mode(source: &fs::Metadata, target: &fs::Metadata, moving: bool) -> u32 {
+    let same_owner = (source.uid(), source.gid()) == (target.uid(), target.gid());
+    source.mode() & if moving && same_owner { 0o7777 } else { 0o777 }
+}
 fn copy_buffer(remaining: u64) -> Vec<u8> {
     io_buffer(remaining, 64 * 1024)
 }
@@ -2098,7 +2562,7 @@ fn md5_file(
         .read(true)
         .custom_flags(0x20000 | 0x800)
         .open(path)
-        .map_err(|e| format!("Lecture MD5 : {}", reconnect::io_error(e)))?;
+        .map_err(|e| format!("MD5 reading: {}", reconnect::io_error(e)))?;
     let before = file.metadata().map_err(reconnect::io_error)?;
     if !before.is_file() || expected.is_some_and(|e| !same_version(e, &before)) {
         return Err("Source file changed before MD5 verification; original kept".into());
@@ -2110,7 +2574,7 @@ fn md5_file(
     loop {
         let n = file
             .read(&mut buffer)
-            .map_err(|e| format!("Lecture MD5 : {}", reconnect::io_error(e)))?;
+            .map_err(|e| format!("MD5 reading: {}", reconnect::io_error(e)))?;
         if n == 0 {
             break;
         }
@@ -2151,12 +2615,12 @@ fn compare_md5(
 /// aux métadonnées observées pendant la copie.
 fn remove_original(path: &Path, expected: &fs::Metadata) -> Result<(), String> {
     let current = fs::symlink_metadata(path)
-        .map_err(|e| format!("Copie créée ; vérification de l’original impossible : {e}"))?;
+        .map_err(|e| format!("Copy created; the original could not be checked: {e}"))?;
     if !same_version(expected, &current) {
         return Err("Copy created; the source changed, so the original was kept".into());
     }
     fs::remove_file(path)
-        .map_err(|e| format!("Copie créée ; suppression de l’original impossible : {e}"))
+        .map_err(|e| format!("Copy created; the original could not be deleted: {e}"))
 }
 /// Synchronise strictement les dossiers locaux. KIO Fuse confirme les renommages par le protocole distant
 /// et ne fournit pas fsyncdir ; seul ce type de montage vérifié sur descripteur utilise cette sémantique.
@@ -2254,22 +2718,31 @@ fn safe_parents(path: &Path) -> Result<(), String> {
         let meta = fs::symlink_metadata(p)
             .map_err(|e| format!("{} : {}", p.display(), reconnect::io_error(e)))?;
         if meta.file_type().is_symlink() || !meta.is_dir() {
-            return Err(format!("Dossier cible non sûr : {}", p.display()));
+            return Err(format!("Unsafe destination folder: {}", p.display()));
         }
         parent = p.parent();
     }
     Ok(())
 }
+/// Sépare le nom et son extension, y compris composée : `.tar.gz` ne doit pas être coupée.
+fn split_name(name: &str) -> (&str, &str) {
+    // Le point initial d’un fichier caché n’introduit pas une extension.
+    let Some(dot) = name.rfind('.').filter(|dot| *dot > 0) else {
+        return (name, "");
+    };
+    let dot = name[..dot]
+        .rfind('.')
+        .filter(|start| *start > 0 && name[*start..dot].eq_ignore_ascii_case(".tar"))
+        .unwrap_or(dot);
+    name.split_at(dot)
+}
 /// Cherche un nom libre en conservant l’extension ; la publication atomique
 /// reste nécessaire car cette recherche ne réserve pas le nom.
 fn available_name(path: &Path, reserved: impl Fn(&Path) -> bool) -> Result<PathBuf, String> {
-    let stem = path.file_stem().unwrap_or_default().to_string_lossy();
-    let extension = path
-        .extension()
-        .map(|e| format!(".{}", e.to_string_lossy()))
-        .unwrap_or_default();
+    let name = path.file_name().unwrap_or_default().to_string_lossy();
+    let (stem, extension) = split_name(&name);
     for n in 1u64.. {
-        let candidate = path.with_file_name(format!("{stem} (copie {n}){extension}"));
+        let candidate = path.with_file_name(format!("{stem} ({n}){extension}"));
         match fs::symlink_metadata(&candidate) {
             Ok(_) => continue,
             Err(error) if error.kind() == std::io::ErrorKind::NotFound => {
@@ -2278,7 +2751,11 @@ fn available_name(path: &Path, reserved: impl Fn(&Path) -> bool) -> Result<PathB
                 }
             }
             // Un nom trop long ou un refus d’accès ne deviendra pas libre en changeant le compteur.
-            Err(error) => return Err(format!("Recherche d’un nom de copie impossible : {error}")),
+            Err(error) => {
+                return Err(format!(
+                    "Could not find an available name for the copy: {error}"
+                ))
+            }
         }
     }
     unreachable!()

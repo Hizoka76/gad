@@ -79,16 +79,15 @@ fn inspect_tree(
 }
 
 /// Une pause ou annulation d’enfant doit rester respectée : pas de renommage global dans ce cas.
-fn ready(job: &Job, range: std::ops::Range<usize>, virgin: bool) -> bool {
+fn ready(state: &State, job: &Job, range: std::ops::Range<usize>, virgin: bool) -> bool {
     // exact_tree compare l’arbre réel aux éléments sélectionnés : un filtre sans effet ne bloque pas le renommage.
     job.fast_move
         && !job.cancel
-        && !job.paused
         && job.entries[range.clone()]
             .iter()
             .enumerate()
             .all(|(offset, entry)| {
-                !entry.paused
+                state.row_ready(job, entry)
                     && !entry.cancel
                     && !entry.hidden
                     && (entry.state == TransferState::Waiting
@@ -135,7 +134,7 @@ impl Engine {
                 return Ok(None);
             }
             let range = span(&job.entries, start);
-            if !ready(job, range.clone(), true) {
+            if !ready(&state, job, range.clone(), true) {
                 return Ok(None);
             }
             (range.clone(), job.entries[range].to_vec())
@@ -163,7 +162,7 @@ impl Engine {
         if properties_enabled {
             let mut memory = 0usize;
             for (offset, entry) in tree.iter().enumerate() {
-                self.checkpoint_entry(id, start)?;
+                self.checkpoint_or_yield(id, start)?;
                 let snapshot = properties::Snapshot::read(&entry.source);
                 if !snapshot.complete() {
                     self.report_properties(id, start + offset, &snapshot, &entry.source);
@@ -181,7 +180,7 @@ impl Engine {
         }
         let mut plan = Vec::with_capacity(tree.len());
         for (offset, entry) in tree.iter().enumerate() {
-            self.checkpoint_entry(id, start)?;
+            self.checkpoint_or_yield(id, start)?;
             let changed = {
                 let state = self.shared.state.lock().unwrap();
                 state
@@ -190,7 +189,7 @@ impl Engine {
                     .find(|job| job.id == id)
                     .is_none_or(|job| {
                         let current = &job.entries[start + offset];
-                        current.paused || current.cancel || current.hidden
+                        !state.row_ready(job, current) || current.cancel || current.hidden
                     })
             };
             if changed {
@@ -218,14 +217,11 @@ impl Engine {
         // Contrôler à nouveau le lot après les lectures de métadonnées, sans verrou pendant les accès disque.
         {
             let mut state = self.shared.state.lock().unwrap();
-            let job = state
-                .jobs
-                .iter_mut()
-                .find(|job| job.id == id)
-                .ok_or("Operation absent")?;
-            if !ready(job, range.clone(), true) {
+            let position = state.job_position(id).ok_or("Operation absent")?;
+            if !ready(&state, &state.jobs[position], range.clone(), true) {
                 return Ok(None);
             }
+            let job = &mut state.jobs[position];
             for (entry, (record, meta)) in job.entries[range.clone()].iter_mut().zip(&plan) {
                 entry.undo = Some(record.clone());
                 if entry.kind == "file" {
@@ -241,7 +237,7 @@ impl Engine {
                 .jobs
                 .iter()
                 .find(|job| job.id == id)
-                .is_some_and(|job| ready(job, range.clone(), false))
+                .is_some_and(|job| ready(&state, job, range.clone(), false))
         };
         if !still_ready
             || !inspect_tree(&tree, false, |index, now| {
@@ -293,9 +289,7 @@ impl Engine {
                 } else if error.kind() == std::io::ErrorKind::AlreadyExists {
                     Ok(None) // La fusion et les conflits ordinaires gardent leur comportement habituel.
                 } else {
-                    Err(format!(
-                        "Renommage du dossier impossible ; source conservée : {error}"
-                    ))
+                    Err(format!("Folder rename failed; source kept: {error}"))
                 }
             }
         }
@@ -334,9 +328,8 @@ impl Engine {
                 continue;
             }
             self.save()?;
-            fast_move::rename_local(&root.destination, &root.source).map_err(|error| {
-                format!("Retour du dossier par renommage impossible ; résultat conservé : {error}")
-            })?;
+            fast_move::rename_local(&root.destination, &root.source)
+                .map_err(|error| format!("Moving the folder back failed; result kept: {error}"))?;
             fast_move::sync_names(&root.source, &root.destination)?;
             for entry in &mut job.entries[range.clone()] {
                 let record = entry.undo.as_mut().unwrap();

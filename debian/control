@@ -10,7 +10,7 @@ Standards-Version: 4.6.2
 Rules-Requires-Root: no
 
 Package: gad
-Architecture: any
+Architecture: amd64
 Depends: ${shlibs:Depends}, ${misc:Depends}, python3
 Recommends: kio-fuse, kio-extras, wl-clipboard
 Suggests: dolphin, kdeconnect

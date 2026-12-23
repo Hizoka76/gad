@@ -123,7 +123,7 @@ impl Engine {
         bytes: usize,
     ) -> Result<usize, String> {
         loop {
-            self.checkpoint_entry(id, index)?;
+            self.checkpoint_or_yield(id, index)?;
             if reconnect::probe_due() {
                 self.check_connection(id)?;
             }
@@ -135,7 +135,7 @@ impl Engine {
             {
                 return Err("Canceled".into());
             }
-            if state.paused || job.paused || job.entries[index].paused {
+            if !state.row_ready(job, &job.entries[index]) {
                 continue;
             }
             // Le contrôle de pause et d’annulation reste frais ; aucun bucket n’est utile sans plafond.
@@ -162,9 +162,9 @@ impl Engine {
         let limit = value(&v["bytes_per_second"])?;
         let ids = v["ids"]
             .as_array()
-            .ok_or("Demandes manquantes")?
+            .ok_or("Missing requests")?
             .iter()
-            .map(|id| id.as_u64().ok_or("Identifiant invalide"))
+            .map(|id| id.as_u64().ok_or("Invalid identifier"))
             .collect::<Result<std::collections::HashSet<_>, _>>()?;
         if ids.is_empty() {
             return Err("No request selected".into());
@@ -172,7 +172,7 @@ impl Engine {
         {
             let mut state = self.shared.state.lock().unwrap();
             if ids.iter().any(|id| !state.jobs.iter().any(|j| j.id == *id)) {
-                return Err("Demande absente".into());
+                return Err("Request not found".into());
             }
             for job in &mut state.jobs {
                 if ids.contains(&job.id) && job.rate_limit != limit {

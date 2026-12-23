@@ -5,6 +5,22 @@ from pathlib import Path
 from doc_catalog import GUIDES, LANGUAGES, portal, runtime_catalog
 
 
+def uninstall(destination):
+    """Retire les seuls fichiers décrits par le catalogue installé ; les documents personnels restent."""
+    source=Path(__file__).resolve().parent.parent/'docs'
+    catalog=runtime_catalog()
+    known=[Path(guide[kind]) for guide in catalog['guides'] for kind in ('html','md')]
+    known+=[Path(portal(language)) for language in LANGUAGES]+[Path('catalog.json')]
+    known+=[image.relative_to(source) for image in (source/'images').rglob('*') if image.is_file()]
+    for relative in known:
+        # Un dossier lié ailleurs par la personne n’appartient pas à l’installation.
+        if not any((destination/parent).is_symlink() for parent in relative.parents):
+            (destination/relative).unlink(missing_ok=True)
+    for folder in sorted({parent for relative in known for parent in relative.parents},key=lambda path:-len(path.parts)):
+        try:(destination/folder).rmdir()
+        except OSError:pass
+
+
 def install(destination, source=None):
     """Publie les fichiers connus atomiquement et préserve les documents personnels."""
     source=source or Path(__file__).resolve().parent.parent/'docs'

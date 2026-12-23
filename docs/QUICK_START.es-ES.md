@@ -1,6 +1,6 @@
 # Gad — Inicio rápido {#gad-quick-start}
 
-**Gad, il copie. · Gestor avanzado de duplicación · Versión 0.4.0**
+**Gad, il copie. · Gestor avanzado de duplicación · Versión 0.5.0**
 
 [Guía del usuario](USER_GUIDE.es-ES.md) · [Guía para desarrolladores](DEVELOPER_GUIDE.es-ES.md) · [Todos los idiomas](README.es-ES.md)
 
@@ -66,7 +66,7 @@ Un pegado iniciado desde un administrador de archivos se puede ejecutar en segun
 
 *Compare el origen y el destino existente antes de elegir una acción.*
 
-Para un archivo existente, elija **Mantener el archivo existente**, **Mantenga ambos** o **Reemplazar archivo existente**. Aplique la elección a conflictos posteriores sólo cuando eso sea lo que pretende.
+Para un archivo existente, elija **Mantener el archivo existente**, **Mantenga ambos** o **Reemplazar archivo existente**. Aplique la elección a todos los conflictos del lote solo cuando eso sea lo que pretende.
 
 Abra **Resumen de errores...** para transferencias fallidas, copie o exporte los detalles y vuelva a intentar solo los archivos fallidos. Si un dispositivo desaparece, vuelva a conectar el mismo dispositivo en la misma ubicación y deje que Gad lo verifique antes de continuar.
 

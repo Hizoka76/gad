@@ -1,10 +1,10 @@
 # Gad — Guía de usuario {#gad-user-guide}
 
-**Gestionnaire Avancé de Duplication · Versión 0.4.0**
+**Gestionnaire Avancé de Duplication · Versión 0.5.0**
 
 **Gad, il copie.**
 
-Edición en español, actualizada el 8 de noviembre de 2026.
+Edición en español, actualizada el 23 de diciembre de 2026.
 
 [Inicio rápido](QUICK_START.es-ES.md) · [francés](GUIDE_UTILISATEUR.md) · [Todas las ediciones](README.es-ES.md)
 
@@ -78,7 +78,7 @@ Las [versiones de GitHub](https://github.com/Hizoka76/gad/releases/latest) ofrec
 
 #### Paquete Debian `.deb`
 
-Descargue el paquete de su arquitectura e instálelo con APT para resolver las dependencias disponibles en sus repositorios:
+Descargue el paquete **amd64** (PC Intel o AMD de 64 bits, la única arquitectura compatible) e instálelo con APT para resolver las dependencias disponibles en sus repositorios:
 
 ```sh
 sudo apt install ./gad_VERSION_amd64.deb
@@ -257,7 +257,7 @@ Un destino diferente o un cambio de copiar versus mover sigue siendo una solicit
 
 Gad valida todas las raíces y escanea la solicitud antes de copiar cualquiera de sus archivos. La preparación puede llevar tiempo en un teléfono o en una red compartida. Se informa una falla en lugar de iniciar silenciosamente solo la parte que se escaneó exitosamente.
 
-Se rechazan los archivos y rutas especiales fuera del contrato UTF-8 admitido. Un enlace simbólico de origen se copia como enlace, incluido un enlace roto; Gad no lo recorre como carpeta de origen.
+Los archivos especiales, los nombres que no son UTF-8 y los elementos ilegibles se convierten en filas de error; el resto de la solicitud se transfiere. Una vez corregida la causa, reintente la fila: Gad vuelve a analizar el elemento, incluido el contenido de una carpeta. Un enlace simbólico de origen se copia como enlace, incluido un enlace roto; Gad no lo recorre como carpeta de origen. Del mismo modo, un origen desaparecido o reemplazado solo deja en error su propia fila al reanudar o reintentar.
 
 ## Excluir elementos de las transferencias {#excluding-items-from-transfers}
 
@@ -376,7 +376,7 @@ Las prioridades se guardan. El procesamiento siguiente no interrumpe el archivo 
 
 **pausar todo** pausa la cola y cambia a **Reanudar la línea** (Reanudar cola). Los archivos completados mantienen su estado. El menú contextual puede pausar o reanudar solicitudes o entradas seleccionadas. Pausar una solicitud permite avanzar a otras solicitudes admisibles.
 
-Una pausa tiene efecto en un punto de control en lugar de interrumpir por la fuerza una llamada al sistema activa. Un currículum seleccionado elimina la pausa global para que la selección pueda continuar; las pausas pertenecientes a otras solicitudes siguen vigentes.
+Una pausa tiene efecto en un punto de control en lugar de interrumpir por la fuerza una llamada al sistema activa. Si toda la cola está en pausa, reanudar desde el menú contextual hace avanzar **solo las filas seleccionadas**: el resto sigue esperando. Un archivo suspendido a mitad de copia cede su lugar y conserva los bytes ya copiados; hacia un servicio remoto sin punto de reanudación, vuelve a empezar. Reactivar filas canceladas sigue la misma regla.
 
 La cancelación está disponible durante una pausa. También se puede ejecutar una operación de deshacer solicitada explícitamente mientras la copia normal está en pausa global. El control de pausa en Plasma y el menú de la bandeja permanecen sincronizados con la ventana principal.
 
@@ -404,7 +404,7 @@ Un panel de conflictos muestra el nombre del archivo, la ruta seleccionable, el 
 | **Mantenga ambos** | Conserve el archivo existente y elija un nombre de copia disponible para el nuevo resultado. |
 | **Reemplazar archivo existente** | Reemplácelo y conserve el destino anterior de forma privada para deshacerlo. |
 
-La casilla de verificación aplica la decisión a conflictos posteriores **en esa solicitud**. Se reinicia cuando cambia el conflicto mostrado. Si hay varios conflictos, utilice el selector para elegir cuál inspeccionar. Un nuevo conflicto no cambia silenciosamente el tema sobre el que estás decidiendo.
+Un conflicto no detiene los demás archivos: Gad aparta la fila, continúa con el resto de la solicitud y de la cola, y espera su respuesta. Solo esperan también las solicitudes posteriores que usan las mismas rutas. La casilla aplica la decisión a todos los conflictos **de esa solicitud**, presentes y futuros. Se reinicia cuando cambia el conflicto mostrado. Si hay varios conflictos, utilice el selector para elegir cuál examinar; muestra los 200 primeros, mientras que el título los cuenta todos. Un nuevo conflicto no cambia silenciosamente el elemento sobre el que está decidiendo.
 
 **Ver archivo en la lista** localiza la fila bloqueada, incluso cuando un filtro la oculta. Un archivo que ocupa una ruta de carpeta requerida, o un enlace simbólico no seguro en esa ruta, puede producir un error en lugar de un reemplazo automático de carpeta.
 
@@ -504,7 +504,7 @@ MD5 verifica la coherencia de esta ruta de transferencia. No es una garantía cr
 
 **Consultar propiedades** compara el propietario expuesto, el grupo, los bits de permiso, las ACL POSIX y los atributos extendidos. Distingue las diferencias conocidas de los controles no disponibles. Los valores de los atributos no se incluyen en los informes guardados; el informe enumera las diferencias y los cheques no disponibles. Las fechas de modificación quedan fuera de esta comparación.
 
-Las copias ordinarias conservan los permisos básicos y el tiempo de modificación cuando sean compatibles; no obtienen propietario de nivel de respaldo, ACL o preservación xattr simplemente porque esta casilla está habilitada.
+Las copias ordinarias conservan, cuando es posible, los permisos básicos, las fechas de modificación (también de las carpetas) y los atributos de usuario, como las etiquetas, valoraciones y comentarios de Dolphin; los propietarios, las ACL y los atributos del sistema no se reproducen, aunque esta casilla esté activada.
 
 Para una copia, una propiedad que no coincide puede dejar el resultado copiado correctamente con una advertencia. Para un movimiento de copiar y eliminar, una verificación fallida antes de la publicación conserva el destino original y anterior; una verificación posterior a la publicación fallida conserva el original y un diario del resultado creado. Un cambio rápido de nombre ya movió el objeto, por lo que una advertencia posterior no afirma que la fuente todavía existe.
 
@@ -512,9 +512,9 @@ La opción se recuerda y se captura con cada nueva solicitud. Los informes está
 
 ## Verificar el espacio disponible {#checking-available-space}
 
-**Consultar espacio disponible** estima el almacenamiento restante requerido por las solicitudes analizadas, incluidas las copias en cola y en pausa que comparten un volumen. Los volúmenes separados se calculan de forma independiente.
+**Consultar espacio disponible** estima el espacio que una solicitud todavía necesita, junto con las solicitudes anteriores a ella y la que ya está en curso en el mismo volumen. Una solicitud posterior en la cola, o una línea en pausa, no la bloquea: se comprueba cuando llega su turno. Los volúmenes separados se calculan de forma independiente.
 
-Los destinos antiguos y las copias de seguridad para deshacer ya ocupan espacio y no se tratan como capacidad libre durante el reemplazo. Los currículums temporales asignados y reconocidos no se cuentan dos veces. Se considera el redondeo de asignación de bloques. Un cambio de nombre rápido comprobado no requiere una segunda copia completa de los datos.
+Los destinos antiguos y las copias de seguridad para deshacer ya ocupan espacio y no se tratan como capacidad libre durante el reemplazo. Los currículums temporales asignados y reconocidos no se cuentan dos veces. Se considera el redondeo de asignación de bloques. Un cambio de nombre rápido comprobado no requiere una segunda copia completa de los datos. De un archivo disperso en un disco local solo se cuentan las zonas que contienen datos.
 
 Se sabe que el espacio insuficiente impide que se inicie esa solicitud. **Si la capacidad no puede ser estimada, Gad advierte y continúa** en lugar de bloquear indefinidamente. La advertencia puede permanecer visible después del éxito. Se trata de una estimación, no de una reserva de espacio en disco: otro programa puede consumir espacio posteriormente y las adiciones posteriores deben considerarse por separado.
 
@@ -618,7 +618,7 @@ Para el diagnóstico, grabe la versión About, copy versus move, texto completo 
 
 ## Límites y buenas prácticas {#limits-and-good-practices}
 
-Gad gestiona transferencias y deshacer basado en revistas; no proporciona una propiedad completa del sistema de copia de seguridad, ACL, xattr, hard-link, o garantías de escaso archivo. Las copias ordinarias no preservan relaciones de enlace duro o asignación escasa. Un nombre probado conserva el objeto existente en su lugar.
+Gad gestiona transferencias y deshacer basado en revistas; no proporciona una propiedad completa del sistema de copia de seguridad, ACL, xattr, hard-link, o garantías de escaso archivo. Las copias ordinarias no preservan relaciones de enlace duro. Las zonas vacías de un archivo disperso, como una imagen de disco, siguen sin asignarse en un disco local. Una copia elimina los permisos setuid y setgid de un programa; un movimiento solo los conserva si el propietario y el grupo no cambian. Un nombre probado conserva el objeto existente en su lugar.
 
 MD5 añade cheques de contenido independientes pero no es protección contra colisiones deliberadamente construidas. Un grupo de copias de archivos no es una transacción atómica. Modificaciones simultáneas por otros programas y comportamiento de sincronización de sistemas de archivos todavía importan.
 
@@ -646,7 +646,7 @@ Esta opción está deshabilitada de forma predeterminada, guardada y capturada p
 
 Para **Ctrl+V**, inicie **Konqueror con Gad** desde el menú de la aplicación o ejecute `gad-konqueror`. Este iniciador carga un complemento solo en Konqueror. Los archivos pegados van a Gad usando la carpeta de la vista activa; pegar texto en la barra de direcciones y los campos de entrada sigue siendo nativo. **Mayús+Insertar** mantiene la pasta habitual de KIO. Los destinos remotos admitidos siguen estando disponibles.
 
-El complemento también expone la carpeta activa a **Pegue en la carpeta abierta con Gad**, sin depender de títulos de ventanas o selecciones obsoletas. Se conserva el lanzador estándar Konqueror. La integración Ctrl+V está validada con Konqueror 26.08 (Qt 6). Si Konqueror se instala después de Gad, vuelva a ejecutar `python3 scripts/install.py` para compilar su complemento.
+El complemento también expone la carpeta activa a **Pegue en la carpeta abierta con Gad**, sin depender de títulos de ventanas o selecciones obsoletas. Se conserva el lanzador estándar Konqueror. La integración Ctrl+V está validada con Konqueror 26.08 (Qt 6). El complemento solo se compila al instalar desde el código fuente: el paquete `.deb` no lo incluye y los ajustes ocultan entonces sus opciones. Si Konqueror se instala después de Gad, vuelva a ejecutar `python3 scripts/install.py` para compilar su complemento.
 
 ### Documentación desde Acerca de {#about-documentation}
 

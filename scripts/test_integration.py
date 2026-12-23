@@ -119,7 +119,7 @@ def main():
             # Vérifier les contenus et les noms publiés, pas seulement les états déclarés par le moteur.
             output = dest / source.name
             assert (output / "été\n.txt").read_bytes() == (source / "été\n.txt").read_bytes()
-            assert (output / "été\n (copie 1).txt").read_bytes() == (source / "été\n.txt").read_bytes()
+            assert (output / "été\n (1).txt").read_bytes() == (source / "été\n.txt").read_bytes()
             assert (output / "lien").readlink() == Path("été\n.txt")
             for job in request({"command":"status"})["jobs"]:
                 for entry in job["entries"]:
@@ -168,6 +168,7 @@ def main():
             assert source_md5.exists() and source.is_dir()
             # L’option CLI compare les attributs sans transformer une copie réussie en erreur de contenu.
             prop_source=base / "proprietes.bin";prop_source.write_bytes(b"contenu")
+            # Les attributs utilisateur sont copiés : le contrôle doit les retrouver à l’identique.
             os.setxattr(prop_source,"user.gad-check",b"valeur-privee")
             request({"command":"pause","paused":False})
             result=subprocess.run([binary,"--copy",prop_source,"--to",dest,"--properties"],env=env,capture_output=True,text=True,timeout=10)
@@ -175,7 +176,8 @@ def main():
             prop_id=json.loads(result.stdout)["id"]
             prop_state=wait(lambda s:any(j["id"]==prop_id and j["state"]=="done" for j in s["jobs"]))
             prop_job=next(j for j in prop_state["jobs"] if j["id"]==prop_id)
-            assert prop_job["verify_properties"] and prop_job["entries"][0]["properties"]["status"]=="different"
+            assert prop_job["verify_properties"] and prop_job["entries"][0]["properties"]["status"]=="ok",prop_job["entries"][0]["properties"]
+            assert os.getxattr(dest / prop_source.name,"user.gad-check")==b"valeur-privee"
             assert "valeur-privee" not in json.dumps(prop_job)
             assert (dest / prop_source.name).read_bytes()==b"contenu"
             request({"command":"undo_many","ids":[prop_id]})

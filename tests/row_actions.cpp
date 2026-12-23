@@ -20,11 +20,13 @@ static QJsonObject errorReport;
 static QJsonObject simulationPlan;
 static std::atomic_int simulationDelay{0},simulationCancels{0},simulationCompleted{0};
 static QList<QJsonObject> mutations;
+static bool rejectOptions=false;
 static bool rejectExclusions=false,clearHistoryInMock=false;
 /// Remplace uniquement la frontière Rust ; les vrais widgets et connexions du menu sont conservés.
 extern "C" char *sc_request(const char *input) {
     const auto request=QJsonDocument::fromJson(input).object();QJsonObject result;
-    if(request["command"]=="simulation_begin")result={{"id",1}};
+    if(rejectOptions && request["command"]=="configure")result={{"error","Unknown command"}};
+    else if(request["command"]=="simulation_begin")result={{"id",1}};
     else if(request["command"]=="simulation_cancel"){++simulationCancels;result={{"ok",true}};}
     else if(request["command"]=="simulate"){QThread::msleep(simulationDelay.load());result=simulationPlan;++simulationCompleted;}
     else if(request["command"]=="error_report")result=errorReport;
@@ -461,6 +463,40 @@ private Q_SLOTS:
         HistorySearch::setPaths(&row,QString::fromUtf8("/été/image.jpg"));QCOMPARE(row.data(0,HistorySearch::CachedPathsRole).toString(),QString::fromUtf8("/été/image.jpg"));QVERIFY(query.matches(&row));
         query.text=" \n \t";QVERIFY(query.matches(&row));query.text=".*";QVERIFY(!query.matches(&row));
     }
+    /// La recherche d’historique ne doit pas masquer le fichier en conflit demandé.
+    void locateConflictLeavesHistorySearch() {
+        auto conflict=file("conflict");auto value=job({conflict});value["state"]="running";publish(value);Window window;window.show();window.refresh();
+        auto *row=window.entryRow(1,0);QVERIFY(row);
+        window.findChild<QPushButton *>("historySearchButton")->click();QVERIFY(row->isHidden());
+        window.findChild<QPushButton *>("locateConflict")->click();
+        row=window.entryRow(1,0);QVERIFY(row && !row->isHidden() && row->isSelected());
+    }
+    /// Maintenir Ctrl+V n’ajoute les fichiers qu’une seule fois.
+    void heldPasteShortcutAddsFilesOnce() {
+        publish(job({file("done")}));Window window;window.show();window.refresh();
+        auto *mime=new QMimeData;mime->setUrls({QUrl::fromLocalFile("/tmp/source.txt")});QApplication::clipboard()->setMimeData(mime);mutations.clear();
+        for(int i=0;i<4;++i){QKeyEvent press(QEvent::KeyPress,Qt::Key_V,Qt::ControlModifier,"v",i>0);QApplication::sendEvent(window.findChild<QTreeWidget *>(),&press);QVERIFY(press.isAccepted());}
+        QCOMPARE(mutations.size(),1);
+        bool found=false;for(auto *action:window.findChildren<QAction *>())if(action->shortcut()==QKeySequence(QKeySequence::Paste)){found=true;QVERIFY(!action->autoRepeat());}
+        QVERIFY(found);
+    }
+    /// Dans une file en pause, seule la ligne reprise cesse d’afficher la pause.
+    void isolatedResumeIsShownOnItsRowOnly() {
+        auto first=file("running");first["resumed"]=true;auto second=file("waiting");second["source"]="/tmp/other.txt";second["destination"]="/tmp/dest/other.txt";
+        auto value=job({first,second});value["state"]="running";publish(value);status["paused"]=true;Window window;window.show();window.refresh();
+        const auto suspended=window.entryRow(1,1)->text(2),moving=window.entryRow(1,0)->text(2);
+        status["paused"]=false;window.refresh();
+        QCOMPARE(window.entryRow(1,0)->text(2),moving);QVERIFY(window.entryRow(1,1)->text(2)!=suspended);
+        QVERIFY(!Protocol::jobPaused(true,value));value["entries"]=QJsonArray{second};QVERIFY(Protocol::jobPaused(true,value));
+    }
+    /// Un collage impossible laisse le champ Destination tel que saisi.
+    void failedPasteKeepsDestination() {
+        publish(job({file("done")}));Window window;window.show();window.refresh();
+        auto *field=window.findChild<QLineEdit *>("destinationInput");QVERIFY(field);field->setText("/tmp/chosen");QApplication::clipboard()->setText("no file");mutations.clear();
+        QVERIFY(window.pasteInto("/tmp/other").contains("error"));
+        QCOMPARE(field->text(),QString("/tmp/chosen"));QVERIFY(mutations.isEmpty());
+        for(auto *dialog:window.findChildren<QMessageBox *>())dialog->close();
+    }
     /// La barre conserve les parents des résultats et les mêmes items ; fermer la recherche restaure la vue.
     void historySearchCombinesFiltersWithoutChangingQueue() {
         auto entries=nestedEntries();for(int i=0;i<entries.size();++i){auto entry=entries[i].toObject();entry["state"]="done";entries[i]=entry;}
@@ -508,6 +544,87 @@ private Q_SLOTS:
         QVERIFY(snapshot.apply({{"revision",12},{"job_ids",QJsonArray{1}},{"job_patches",QJsonArray{invalid}}}).isEmpty());QCOMPARE(snapshot.revision(),-1);QCOMPARE(snapshot.state(),before);
         snapshot.apply(full);auto missing=patch;missing["id"]=99;snapshot.apply({{"revision",13},{"job_ids",QJsonArray{1}},{"job_patches",QJsonArray{missing}}});QCOMPARE(snapshot.revision(),-1);
         snapshot.apply(full);QCOMPARE(snapshot.revision(),10);QCOMPARE(snapshot.state()["jobs"].toArray()[0],QJsonValue(request));
+    }
+    /// Une option refusée par le moteur reprend sa valeur et n’est pas enregistrée.
+    void rejectedOptionsRevertAndReportTheError() {
+        ProfileSettingsGuard guard;status={};Window window;
+        const auto restore=qScopeGuard([]{rejectOptions=false;});
+        for(const auto *name:{"verifyMd5","verifyProperties","verifySpace","keepHistory","resumeInterrupted"}) {
+            auto *option=window.findChild<QCheckBox *>(name);QVERIFY(option);const bool before=option->isChecked();
+            rejectOptions=false;option->setChecked(!before);QCOMPARE(QSettings().value(name).toBool(),!before);option->setChecked(before);
+            rejectOptions=true;option->setChecked(!before);
+            QCOMPARE(option->isChecked(),before);QCOMPARE(QSettings().value(name).toBool(),before);
+            auto *dialog=window.findChild<QMessageBox *>("errorDialog");QVERIFY(dialog);QCOMPARE(dialog->text(),QString("Commande inconnue"));delete dialog;
+        }
+    }
+    /// Un message composé est traduit autour de ses valeurs, jamais dans un chemin.
+    void engineMessagesWithValuesFollowTheLanguage() {
+        const auto restore=qScopeGuard([]{I18n::initialize("fr_FR");});I18n::initialize("fr_FR");
+        QCOMPARE(I18n::message("Contents modified, kept: /tmp/%1 (a).txt"),QString("Contenu modifié, conservé : /tmp/%1 (a).txt"));
+        QCOMPARE(I18n::message("Gad journal: rows out of order or duplicated"),QString("Journal Gad : lignes hors de l’ordre ou répétées"));
+        QCOMPARE(I18n::message("Access ACL: missing at destination"),QString("ACL d’accès : absent de la destination"));
+        QCOMPARE(I18n::message("Cannot retry /tmp/a: b: Permission denied"),QString("Réactivation de /tmp/a impossible : b: Permission denied"));
+        const auto space=I18n::message("Free space could not be checked for /a: x. The transfer continues without a complete estimate. · 2 other destinations could not be checked");
+        QVERIFY(space.startsWith("Espace non vérifiable pour /a : x."));QVERIFY(space.endsWith("2 autres destinations non vérifiables"));
+        QCOMPARE(I18n::message("/tmp/a : unknown"),QString("/tmp/a : unknown"));
+        I18n::initialize("en_US");QCOMPARE(I18n::message("Contents modified, kept: /tmp/a"),QString("Contents modified, kept: /tmp/a"));
+        QCOMPARE(I18n::resolve("system",QLocale("tr_TR")),QString("en_US"));
+    }
+    /// L’action de la zone de notification lance une file préparée comme le bouton Démarrer.
+    void trayActionStartsPreparedQueueLikeTheMainButton() {
+        auto prepared=job({file("waiting")},"waiting");prepared["start_required"]=true;status={};publish(prepared);
+        Window window;window.refresh();QAction *action=nullptr;
+        for(auto *candidate:window.findChildren<QAction *>())if(candidate->text()==GAD_TR("Start") && candidate->parent()->inherits("QMenu"))action=candidate;
+        QVERIFY(action);QVERIFY(action->isEnabled());mutations.clear();action->trigger();
+        QCOMPARE(mutations.size(),1);QCOMPARE(mutations[0]["command"].toString(),QString("pause"));QCOMPARE(mutations[0]["paused"].toBool(true),false);status={};
+    }
+    /// Une analyse qui dure est signalée avec la façon de débloquer la file.
+    void longScansExplainHowToUnblockTheQueue() {
+        TransferMetrics::Tracker meters;TransferDiagnostics::Tracker diagnostics;const auto request=job({},"scanning");
+        const QJsonObject state{{"jobs",QJsonArray{request}},{"diagnostics",QJsonObject{{"1",QJsonObject{{"queue_reason","scan"}}}}}};
+        meters.sync(state,{1},1000);diagnostics.sync(state,meters,1000);QVERIFY(!diagnostics.items()[0].reason.contains("annulez ce lot"));
+        meters.sync(state,{},40000);diagnostics.sync(state,meters,40000);QVERIFY(diagnostics.items()[0].reason.contains("annulez ce lot"));
+    }
+    /// Un très gros lot ne rend que ses lignes modifiées, avec exactement le même résultat qu’un rendu complet.
+    void largeBatchesRenderOnlyChangedRowsLikeAFullRender() {
+        constexpr int folders=100,files=50;
+        const auto restore=qScopeGuard([]{status={};});
+        QJsonArray entries,order;
+        const auto entry=[](const QString &path,const QString &kind,const QString &state){
+            auto value=file(state);value["kind"]=kind;value["source"]="/tmp/source/"+path;value["destination"]="/tmp/destination/source/"+path;
+            value["copied"]=0;value["size"]=kind=="directory"?0:4;return value;
+        };
+        for(int folder=0;folder<folders;++folder) {
+            const auto name=QString("dossier-%1").arg(folder,3,10,QChar('0'));entries.append(entry(name,"directory","waiting"));
+            for(int index=0;index<files;++index)entries.append(entry(name+QString("/fichier-%1.txt").arg(index,3,10,QChar('0')),"file","waiting"));
+        }
+        for(int index=0;index<entries.size();++index)order.append(QJsonObject{{"job",1},{"index",index}});
+        const auto full=[&](const QString &state,int revision){return QJsonObject{{"revision",revision},{"reset",true},{"jobs",QJsonArray{job(entries,state)}},{"job_ids",QJsonArray{1}},{"queue_order",order},{"row_order",QJsonArray{1}}};};
+        status=full("waiting",10);Window window;window.refresh();
+        // Le moteur envoie le changement d’état du lot et trois lignes : dossier en cours, fichier terminé, fichier actif.
+        const int directory=51,done=52,active=53;
+        const auto change=[&](int index,const QString &state,int copied){auto value=entries[index].toObject();value["state"]=state;value["copied"]=copied;entries[index]=value;value["index"]=index;return value;};
+        const QJsonArray patches{change(directory,"running",0),change(done,"done",4),change(active,"running",2)};
+        auto delta=full("running",11);delta.remove("reset");delta["jobs"]=QJsonArray{};
+        delta["job_patches"]=QJsonArray{QJsonObject{{"id",1},{"state","running"},{"entries",patches}}};
+        auto *untouched=window.entryRow(1,4000);untouched->setText(4,"repère");
+        status=delta;QElapsedTimer timer;timer.start();window.refresh();qInfo("large_batch_partial_ms=%lld",timer.elapsed());
+        QCOMPARE(untouched->text(4),QString("repère"));
+        status=full("running",12);timer.restart();window.refresh();qInfo("large_batch_full_ms=%lld",timer.elapsed());
+        QVERIFY(untouched->text(4)!="repère");
+        status=delta;Window partial;status=full("waiting",10);partial.refresh();status=delta;partial.refresh();
+        for(int index=0;index<entries.size();++index) {
+            const auto *left=partial.entryRow(1,index),*right=window.entryRow(1,index);
+            for(int column=0;column<TableView::ColumnCount;++column) {
+                QCOMPARE(left->text(column),right->text(column));QCOMPARE(left->toolTip(column),right->toolTip(column));QCOMPARE(left->foreground(column),right->foreground(column));
+            }
+            QCOMPARE(left->isHidden(),right->isHidden());QCOMPARE(left->flags(),right->flags());
+            for(int role=Qt::UserRole;role<=RowTree::OperationRole;++role)if(role!=RowTree::OwnerRole)QCOMPARE(left->data(0,role),right->data(0,role));
+        }
+        // Une ligne retirée pendant la copie disparaît, comme avec un rendu complet.
+        auto hidden=entries[done].toObject();hidden["hidden"]=true;hidden["index"]=done;
+        delta["revision"]=13;delta["job_patches"]=QJsonArray{QJsonObject{{"id",1},{"entries",QJsonArray{hidden}}}};
+        status=delta;partial.refresh();QVERIFY(partial.entryRow(1,done)->isHidden());QVERIFY(!partial.entryRow(1,active)->isHidden());
     }
     /// Une réponse « inchangée » doit néanmoins rafraîchir la télémétrie, sans perdre les lots ni l’ordre.
     void unchangedSnapshotsStillRefreshWaitDiagnostics() {
@@ -1043,6 +1160,21 @@ private Q_SLOTS:
         QCOMPARE(TransferMetrics::duration(std::numeric_limits<double>::infinity()),QString("indéterminé"));
     }
 
+    /// Un conflit mis de côté ne masque ni le débit ni l’état des fichiers qui avancent sans lui.
+    void parkedConflictDoesNotHideTheRunningCopy() {
+        auto parked=file("conflict"),copying=file("running");parked["size"]=5000;parked["copied"]=0;copying["size"]=9000;copying["copied"]=1000;parked["paused"]=true;
+        const auto active=TransferMetrics::Probe::from(job({parked,copying},"running"));
+        QCOMPARE(active.phase,QString("copy"));QCOMPARE(active.copyLeft,8000.);QVERIFY(!active.paused);
+        const auto waiting=TransferMetrics::Probe::from(job({parked,file("done")},"conflict"));QCOMPARE(waiting.phase,QString("conflict"));
+        TransferMetrics::Tracker meters;QCOMPARE(meters.sync({{"jobs",QJsonArray{job({file("conflict")},"conflict")}}},{1},0).size(),1);
+    }
+    /// Des milliers de conflits simultanés restent comptés sans remplir la liste de choix.
+    void manyParkedConflictsKeepTheSelectorShort() {
+        QJsonArray entries;for(int i=0;i<3000;++i)entries.append(file("conflict"));
+        publish(job(entries,"conflict"));Window window;window.show();window.refresh();
+        QCOMPARE(window.findChild<QComboBox *>("conflictSelector")->count(),200);
+        bool counted=false;for(auto *label:window.findChildren<QLabel *>())counted|=label->text().contains("3000");QVERIFY(counted);
+    }
     /// Le vrai widget se met à jour même quand poll ne contient aucune nouvelle ligne et garde les items.
     void metricsPanelHandlesUnchangedPollWithoutReplacingRows() {
         auto e=file("running");e["copied"]=0;e["size"]=10000;
@@ -1334,16 +1466,16 @@ private Q_SLOTS:
         QCOMPARE(QSettings().value("language").toString(),QString("fr_FR"));
     }
 
-    /// Changer la langue ne réinitialise pas le choix « tous les prochains conflits ».
+    /// Changer la langue ne réinitialise pas le choix « tous les conflits ».
     void languageSwitchPreservesConflictChoice() {
         I18n::initialize("fr_FR");const auto restore=qScopeGuard([]{I18n::initialize("fr_FR");QSettings().remove("language");});
         publish(job({file("conflict")},"conflict"));Window window;
         auto *all=window.findChild<QCheckBox *>("applyToBatchConflicts");QVERIFY(all);all->setChecked(true);
         LanguageMenuDriver language(window);mutations.clear();
         language->setCurrentIndex(language->findData("en_US"));
-        QVERIFY(all->isChecked());QVERIFY(all->text().contains("future conflicts"));
+        QVERIFY(all->isChecked());QVERIFY(all->text().contains("all conflicts"));
         QCOMPARE(qobject_cast<QGroupBox *>(window.findChild<QLabel *>("conflictSourceName")->parentWidget())->title(),QString("File to copy"));
-        language->setCurrentIndex(language->findData("fr_FR"));QVERIFY(all->isChecked());QVERIFY(all->text().contains("prochains conflits"));
+        language->setCurrentIndex(language->findData("fr_FR"));QVERIFY(all->isChecked());QVERIFY(all->text().contains("tous les conflits"));
         QVERIFY(mutations.isEmpty());
     }
 

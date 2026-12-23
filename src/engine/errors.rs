@@ -187,7 +187,7 @@ impl Engine {
                     engine.scan(
                         id,
                         source,
-                        &destination.join(source.file_name().ok_or("Source invalide")?),
+                        &destination.join(source.file_name().ok_or("Invalid source")?),
                         &mut entries,
                     )?;
                 }

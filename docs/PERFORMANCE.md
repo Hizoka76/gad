@@ -409,3 +409,38 @@ Le repli de publication recréait les dossiers avec les permissions souhaitées 
 Le test lance un sous-processus pour ne jamais changer le masque des autres tests parallèles ; il contrôle les droits au moment de l’acquittement et après publication. La passe suivante sur les contrôles de propriétés, les conflits, le journal, la reconnexion et les réessais n’a pas révélé de nouvelle correction concrète dans ces chemins.
 
 Validation : 345 tests Rust réussis, 17 benchmarks ignorés, 109 tests Python, tests Qt (147 actions, cinq Konqueror, 11 interactions, presse-papiers et notifications), Clippy, formatage et traductions vérifiés. Les intégrations locales et CLI réussissent, y compris la reprise après SIGKILL et la comparaison MD5. Le montage SSHFS demeure indisponible dans la session ; le cas corrigé est reproduit par injection du refus de renommage sur un système de fichiers local.
+
+## Lots de plusieurs milliers de petits fichiers — 23 décembre 2026
+
+Chaque étape d’un fichier sérialisait le lot entier sous le verrou du moteur, y compris pendant `fsync`. La fenêtre prend ce même verrou à chaque rafraîchissement, puis redessinait toutes les lignes : au-delà de quelques milliers de fichiers, elle se figeait et la copie ralentissait à mesure que le lot grandissait.
+
+- Le journal, l’instantané envoyé à Qt et le rendu ne traitent plus que les lignes modifiées et leurs dossiers (`format: 3`, `entry_updates`).
+- `fsync` s’exécute sans le verrou du moteur. Une copie simple n’attend plus que les synchronisations nécessaires à sa reprise ; déplacements et remplacements gardent toutes les leurs.
+- Une étape de copie ne réveille plus le travailleur inactif, qui recalculait l’ordre de toute la file.
+- La cadence d’affichage s’espace selon la durée réelle du rafraîchissement.
+
+Mesures sur un NVMe ext4 où un `fsync` prend environ 8,5 ms, avec 5 000 fichiers de quelques octets dans 100 dossiers, application complète en session isolée pendant 30 s :
+
+| | Avant | Après |
+| --- | --- | --- |
+| Fichiers copiés | 359 | 2 193 |
+| Temps processeur | 26,0 s | 6,1 s |
+| Attente de la fenêtre, 95e centile | 190 ms | 1 ms |
+| Part du temps où la fenêtre est occupée | 37 % | 8 % |
+
+En mémoire (`/dev/shm`), donc sans le coût du disque, le moteur copiait encore moins vite à mesure que le lot grossissait. Les noms prévus sont désormais indexés, les réservations triées sont cherchées par dichotomie, et les fichiers sélectionnés un à un partagent une réservation d’au plus 250 ms au lieu de recalculer toute la file à chaque fichier :
+
+| Fichiers par seconde | Avant | Après |
+| --- | --- | --- |
+| Un dossier de 5 000 fichiers | 1 541 | 1 879 |
+| Un dossier de 20 000 fichiers | 924 | 1 777 |
+| 5 000 fichiers sélectionnés un à un | 224 | 1 397 |
+| 20 000 fichiers sélectionnés un à un | 52 (arrêté après 40 s) | 1 281 |
+
+`GAD_BENCH_FLAT=1` mesure la sélection fichier par fichier. Une attente ponctuelle d’environ une demi-seconde subsiste au premier affichage d’un très gros lot. Sur disque, `fsync` devient la limite.
+
+```sh
+GAD_BENCH_FILES=5000 GAD_BENCH_DIR=/dossier/de/test cargo test --release --locked benchmark_many_small_files -- --ignored --nocapture
+```
+
+`GAD_BENCH_FLAT=1` sélectionne chaque fichier comme une source distincte.

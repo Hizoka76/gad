@@ -1,6 +1,6 @@
 # Gad — Démarrage rapide
 
-**Gad, il copie. · Gestionnaire Avancé de Duplication · Version 0.4.0**
+**Gad, il copie. · Gestionnaire Avancé de Duplication · Version 0.5.0**
 
 [Guide utilisateur](GUIDE_UTILISATEUR.md) · [Guide développeur](GUIDE_DEVELOPPEUR.md) · [Toutes les langues](README.md)
 
@@ -66,7 +66,7 @@ Un collage lancé depuis le gestionnaire peut travailler en arrière-plan sans o
 
 *Comparez la source et le fichier existant avant de décider.*
 
-Lorsqu’un fichier existe déjà, choisissez **Conserver le fichier existant**, **Conserver les deux** ou **Remplacer le fichier existant**. N’appliquez la décision aux conflits suivants que si c’est souhaité.
+Lorsqu’un fichier existe déjà, choisissez **Conserver le fichier existant**, **Conserver les deux** ou **Remplacer le fichier existant**. N’appliquez la décision à tous les conflits du lot que si c’est souhaité.
 
 Le **Bilan des erreurs…** permet de consulter, copier ou exporter les détails et de réessayer uniquement les fichiers en erreur. Si un périphérique disparaît, reconnectez le même au même emplacement et laissez Gad vérifier avant de reprendre.
 

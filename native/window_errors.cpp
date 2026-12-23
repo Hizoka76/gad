@@ -83,8 +83,11 @@ void Window::showErrorReport() {
         QString selectedFilter=GAD_TR("Text report (*.txt)");
         auto path=QFileDialog::getSaveFileName(dialog,GAD_TR("Export error report"),QDir::homePath()+"/gad-erreurs-"+QDateTime::currentDateTime().toString("yyyyMMdd-HHmmss")+".txt",GAD_TR("Text report (*.txt);;JSON report (*.json)"),&selectedFilter);
         if(path.isEmpty()) {return;}
+        const auto chosen=path;
         const bool json=selectedFilter.contains("JSON") || path.endsWith(".json",Qt::CaseInsensitive);
         if(QFileInfo(path).suffix().isEmpty())path+=json?".json":".txt";
+        // Le dialogue n’a confirmé que le nom saisi, pas celui obtenu avec l’extension ajoutée.
+        if(path!=chosen && QFileInfo::exists(path) && QMessageBox::question(dialog,"Gad",QString(GAD_TR("“%1” already exists. Replace it?")).arg(QFileInfo(path).fileName()))!=QMessageBox::Yes)return;
         QString message;if(!ErrorReport::save(path,*report,json,message))error(GAD_TR("Export failed: ")+message);
     });
     I18n::onChange(rows,"headers",[rows]{rows->setHeaderLabels({GAD_TR("Request"),GAD_TR("Operation"),GAD_TR("Source"),GAD_TR("Destination"),GAD_TR("Status"),GAD_TR("Error")});},false);

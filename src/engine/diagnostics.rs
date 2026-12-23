@@ -31,13 +31,24 @@ pub(super) fn snapshot(state: &mut State, limiter: &rate::Limiter) -> Value {
         }
         return Value::Object(result);
     }
-    let ordered = row_queue::ordered_jobs(state);
+    // Les lots suspendus ne sont pas candidats, mais leur attente doit rester expliquée.
+    let mut ordered = row_queue::ordered_jobs(state);
+    let candidates = ordered
+        .iter()
+        .copied()
+        .collect::<std::collections::HashSet<_>>();
+    ordered.extend(
+        queue::ids(state)
+            .into_iter()
+            .filter(|id| !candidates.contains(id)),
+    );
     let jobs = state
         .jobs
         .iter()
         .map(|job| (job.id, &**job))
         .collect::<std::collections::HashMap<_, _>>();
     let mut earlier: Vec<&Job> = Vec::new();
+    let undecided = row_queue::Undecided::new(state);
     let mut scanning = None;
     let mut active = state.active.keys().copied().collect::<Vec<_>>();
     active.sort_unstable();
@@ -59,6 +70,8 @@ pub(super) fn snapshot(state: &mut State, limiter: &rate::Limiter) -> Value {
             "prepared"
         } else if job.state == TransferState::DeviceWaiting {
             "device"
+        } else if job.state == TransferState::Conflict {
+            "conflict"
         } else if state.active.contains_key(&id) {
             "active"
         } else if job.state == TransferState::Scanning {
@@ -66,7 +79,7 @@ pub(super) fn snapshot(state: &mut State, limiter: &rate::Limiter) -> Value {
         } else if job.undo_requested {
             blockers = active.clone();
             "restoration_exclusive"
-        } else if state.paused || job.paused {
+        } else if !state.job_ready(job) {
             "paused"
         } else if !restoring.is_empty() {
             blockers = restoring.clone();
@@ -78,6 +91,9 @@ pub(super) fn snapshot(state: &mut State, limiter: &rate::Limiter) -> Value {
             blockers.push(id);
             "earlier_scan"
         } else if row_queue::blocked_by_partial_request(state, id) {
+            "row_order"
+        } else if let Some(holder) = undecided.holder(job) {
+            blockers.push(holder);
             "row_order"
         } else {
             let incompatible = active
@@ -117,8 +133,9 @@ pub(super) fn snapshot(state: &mut State, limiter: &rate::Limiter) -> Value {
                 scanning = Some(id);
             }
             if job.state == TransferState::Waiting
-                && !job.paused
+                && state.job_ready(job)
                 && !row_queue::blocked_by_partial_request(state, id)
+                && undecided.holder(job).is_none()
             {
                 earlier.push(job);
             }

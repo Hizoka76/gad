@@ -17,14 +17,14 @@ Queue paused</source>
 Cola en pausa</translation>
     </message>
     <message>
-      <location filename="../native/window_conflicts.cpp" line="17" />
+      <location filename="../native/window_conflicts.cpp" line="22" />
       <source>
 Modified: </source>
       <translation>
 Modificado el: </translation>
     </message>
     <message>
-      <location filename="../native/clipboard.h" line="126" />
+      <location filename="../native/clipboard.h" line="129" />
       <source>
 If files are visible in the KDE clipboard, check that wl-paste (the wl-clipboard package) is installed.</source>
       <translation>
@@ -46,9 +46,9 @@ Consulta la conexión y disponibilidad del paquete kio-fuse.</translation>
     </message>
     <message>
       <location filename="../native/window_profiles.cpp" line="104" />
-      <location filename="../native/window_commands.cpp" line="467" />
-      <location filename="../native/window.cpp" line="239" />
-      <location filename="../native/window.cpp" line="222" />
+      <location filename="../native/window_commands.cpp" line="477" />
+      <location filename="../native/window.cpp" line="224" />
+      <location filename="../native/window.cpp" line="207" />
       <source> MiB/s</source>
       <translation> MiB/s</translation>
     </message>
@@ -88,7 +88,7 @@ Consulta la conexión y disponibilidad del paquete kio-fuse.</translation>
       <translation> · MD5</translation>
     </message>
     <message>
-      <location filename="../native/transfer_metrics.h" line="132" />
+      <location filename="../native/transfer_metrics.h" line="134" />
       <source> · MD5 time not yet estimated</source>
       <translation> · MD5 para estimar</translation>
     </message>
@@ -103,7 +103,7 @@ Consulta la conexión y disponibilidad del paquete kio-fuse.</translation>
       <translation> · Verificación MD5</translation>
     </message>
     <message>
-      <location filename="../native/transfer_metrics.h" line="132" />
+      <location filename="../native/transfer_metrics.h" line="134" />
       <source> · copy time remaining ≈ </source>
       <translation> · copia destacada ≈ </translation>
     </message>
@@ -113,17 +113,17 @@ Consulta la conexión y disponibilidad del paquete kio-fuse.</translation>
       <translation> · límite %1 Mio/s</translation>
     </message>
     <message>
-      <location filename="../native/transfer_metrics.h" line="129" />
+      <location filename="../native/transfer_metrics.h" line="131" />
       <source> · remaining ≈ </source>
       <translation> · resto ≈ </translation>
     </message>
     <message>
-      <location filename="../native/transfer_metrics.h" line="125" />
+      <location filename="../native/transfer_metrics.h" line="127" />
       <source> · total time unknown · some files paused</source>
       <translation> · tiempo total indeterminado · archivos en pausa</translation>
     </message>
     <message>
-      <location filename="../native/transfer_metrics.h" line="133" />
+      <location filename="../native/transfer_metrics.h" line="135" />
       <source> · total remaining time not yet estimated</source>
       <translation> · tiempo total restante por estimar</translation>
     </message>
@@ -138,12 +138,12 @@ Consulta la conexión y disponibilidad del paquete kio-fuse.</translation>
       <translation>%1 / %2 procesado</translation>
     </message>
     <message>
-      <location filename="../native/window.cpp" line="284" />
+      <location filename="../native/window.cpp" line="269" />
       <source>%1 older operation(s) have no journal and cannot be restored. Other operations will be restored.</source>
       <translation>Las operaciones antiguas de %1 no tienen un registro y no se pueden revertir. Se restablecerán otras operaciones.</translation>
     </message>
     <message>
-      <location filename="../native/window_conflicts.cpp" line="61" />
+      <location filename="../native/window_conflicts.cpp" line="97" />
       <source>%1 filename conflicts to resolve</source>
       <translation>Conflictos de nombres %1 que resolver</translation>
     </message>
@@ -153,12 +153,12 @@ Consulta la conexión y disponibilidad del paquete kio-fuse.</translation>
       <translation>Error(es) %1 · Elemento(s) reintentable(s) %2. Reintentar mantiene los archivos en buen estado y respeta la pausa global.</translation>
     </message>
     <message>
-      <location filename="../native/transfer_metrics.h" line="107" />
+      <location filename="../native/transfer_metrics.h" line="109" />
       <source>%1 h %2 min</source>
       <translation>%1 h %2 mín.</translation>
     </message>
     <message>
-      <location filename="../native/transfer_metrics.h" line="108" />
+      <location filename="../native/transfer_metrics.h" line="110" />
       <source>%1 d %2 h</source>
       <translation>%1 j %2 h</translation>
     </message>
@@ -168,7 +168,7 @@ Consulta la conexión y disponibilidad del paquete kio-fuse.</translation>
       <translation>Lote(s) %1 con error.</translation>
     </message>
     <message>
-      <location filename="../native/transfer_metrics.h" line="106" />
+      <location filename="../native/transfer_metrics.h" line="108" />
       <source>%1 min %2 s</source>
       <translation>%1 min %2 s</translation>
     </message>
@@ -178,12 +178,12 @@ Consulta la conexión y disponibilidad del paquete kio-fuse.</translation>
       <translation>Operación(es) %1 · %2 pendiente · %3 en progreso · %4 OK · Error(es) %5 — %6 / %7%8</translation>
     </message>
     <message>
-      <location filename="../native/transfer_metrics.h" line="105" />
+      <location filename="../native/transfer_metrics.h" line="107" />
       <source>%1 s</source>
       <translation>%1 s</translation>
     </message>
     <message>
-      <location filename="../native/window_rows.cpp" line="104" />
+      <location filename="../native/window_rows.cpp" line="105" />
       <source>%1 item(s) already queued: not added</source>
       <translation>Elemento(s) %1 ya presentes en la cola: no agregados</translation>
     </message>
@@ -193,17 +193,17 @@ Consulta la conexión y disponibilidad del paquete kio-fuse.</translation>
       <translation>%1/%2 lote(s) completado(s) · Archivo(s) %3/%4</translation>
     </message>
     <message>
-      <location filename="../native/transfer_metrics.h" line="123" />
+      <location filename="../native/transfer_metrics.h" line="125" />
       <source>0 bytes/s · remaining time unknown</source>
       <translation>0 byte/s · tiempo restante indeterminado</translation>
     </message>
     <message>
-      <location filename="../native/window.cpp" line="648" />
+      <location filename="../native/window.cpp" line="640" />
       <source>&lt;h2&gt;Gad&lt;/h2&gt;&lt;p&gt;&lt;b&gt;G&lt;/b&gt;estionnaire &lt;b&gt;A&lt;/b&gt;vancé de &lt;b&gt;D&lt;/b&gt;uplication&lt;br&gt;Advanced Duplication Manager&lt;/p&gt;&lt;p&gt;Gad, il copie. (Gad copies.)&lt;/p&gt;</source>
       <translation>&lt;h2&gt;Gad&lt;/h2&gt;&lt;p&gt;&lt;b&gt;G&lt;/b&gt;&lt;b&gt;A&lt;/b&gt;advanced &lt;b&gt;D&lt;/b&gt;uplication&lt;/p&gt;&lt;p&gt;Gad, copia.&lt;/p&gt;</translation>
     </message>
     <message>
-      <location filename="../native/window_commands.cpp" line="162" />
+      <location filename="../native/window_commands.cpp" line="172" />
       <source>Accessing remote files… %1 batch(es) being prepared</source>
       <translation>Acceso a archivos remotos... lote(s) %1 en preparación</translation>
     </message>
@@ -213,7 +213,7 @@ Consulta la conexión y disponibilidad del paquete kio-fuse.</translation>
       <translation>Refrescar</translation>
     </message>
     <message>
-      <location filename="../native/window.cpp" line="509" />
+      <location filename="../native/window.cpp" line="498" />
       <source>Show Gad</source>
       <translation>mostrar gad</translation>
     </message>
@@ -233,32 +233,32 @@ Consulta la conexión y disponibilidad del paquete kio-fuse.</translation>
       <translation>Análisis… · cola en pausa</translation>
     </message>
     <message>
-      <location filename="../native/window_rows.cpp" line="305" />
+      <location filename="../native/window_rows.cpp" line="330" />
       <source>Older operation · restoration unavailable</source>
       <translation>Antiguo funcionamiento · reforma no disponible</translation>
     </message>
     <message>
-      <location filename="../native/window.cpp" line="267" />
+      <location filename="../native/window.cpp" line="252" />
       <source>Cancellation</source>
       <translation>Cancelación</translation>
     </message>
     <message>
-      <location filename="../native/window.cpp" line="345" />
+      <location filename="../native/window.cpp" line="330" />
       <source>Cancel and restore</source>
       <translation>Deshacer y rehacer</translation>
     </message>
     <message>
-      <location filename="../native/window.cpp" line="288" />
+      <location filename="../native/window.cpp" line="273" />
       <source>Cancel selected operations</source>
       <translation>Cancelar operaciones seleccionadas</translation>
     </message>
     <message>
-      <location filename="../native/window.cpp" line="344" />
+      <location filename="../native/window.cpp" line="329" />
       <source>Cancel and keep completed files</source>
       <translation>Cancelar sin eliminar archivos completos</translation>
     </message>
     <message>
-      <location filename="../native/window.cpp" line="289" />
+      <location filename="../native/window.cpp" line="274" />
       <source>Cancel, delete, and move back</source>
       <translation>Deshacer, eliminar y mover nuevamente</translation>
     </message>
@@ -269,24 +269,24 @@ Consulta la conexión y disponibilidad del paquete kio-fuse.</translation>
       <translation>Cancelado</translation>
     </message>
     <message>
-      <location filename="../native/window.cpp" line="349" />
+      <location filename="../native/window.cpp" line="334" />
       <source>Applies a limit to all rows in the selected requests.
 The global limit still applies.</source>
       <translation>Aplica un límite a todas las líneas de las solicitudes seleccionadas.
 El límite general sigue siendo aplicable.</translation>
     </message>
     <message>
-      <location filename="../native/window_conflicts.cpp" line="34" />
-      <source>Apply this choice to future conflicts in batch #%1</source>
-      <translation>Aplique esta opción a los siguientes conflictos del lote #%1</translation>
+      <location filename="../native/window_conflicts.cpp" line="67" />
+      <source>Apply this choice to all conflicts in batch #%1</source>
+      <translation>Aplicar esta elección a todos los conflictos del lote #%1</translation>
     </message>
     <message>
-      <location filename="../native/window.cpp" line="272" />
+      <location filename="../native/window.cpp" line="257" />
       <source>Stops active and queued copies and moves, keeping files already transferred.</source>
       <translation>Detiene las copias y movimientos actuales y pendientes, sin eliminar archivos ya transferidos.</translation>
     </message>
     <message>
-      <location filename="../native/window.cpp" line="290" />
+      <location filename="../native/window.cpp" line="275" />
       <source>Stops selected operations, deletes their copies, and moves files back to their source.
 Also restores replaced files.
 Files changed since the transfer are kept with an explicit error.</source>
@@ -295,7 +295,7 @@ También restaura archivos sobrescritos.
 Los archivos modificados desde entonces se conservan con un error explícito.</translation>
     </message>
     <message>
-      <location filename="../native/window.cpp" line="280" />
+      <location filename="../native/window.cpp" line="265" />
       <source>Stops all operations and restores copies, moves, and replacements still in history, from newest to oldest.</source>
       <translation>Detiene todas las operaciones y restaura las copias, movimientos y sustituciones aún presentes en el historial, desde las más recientes hasta las más antiguas.</translation>
     </message>
@@ -310,7 +310,7 @@ Los archivos modificados desde entonces se conservan con un error explícito.</t
       <translation>No hay ventana activa de Dolphin. Comience a pegar desde la carpeta de destino en Dolphin.</translation>
     </message>
     <message>
-      <location filename="../native/window.cpp" line="121" />
+      <location filename="../native/window.cpp" line="116" />
       <source>Before each batch, estimates the space needed for queued files on each volume.
 Previous destinations remain accounted for so they can be restored.
 Prevents starting if space is insufficient.
@@ -323,7 +323,7 @@ Si no es verificable, muestre una advertencia y continúe la transferencia.
 Los lotes ya agregados conservan su opción.</translation>
     </message>
     <message>
-      <location filename="../native/window.cpp" line="458" />
+      <location filename="../native/window.cpp" line="445" />
       <source>Error report…</source>
       <translation>Resumen de errores...</translation>
     </message>
@@ -333,7 +333,7 @@ Los lotes ya agregados conservan su opción.</translation>
       <translation>Ruta o dirección local sftp://, ftp://, smb://, kdeconnect://</translation>
     </message>
     <message>
-      <location filename="../native/window.cpp" line="112" />
+      <location filename="../native/window.cpp" line="110" />
       <source>Compares visible owner, group, permissions, ACLs, and extended attributes.
 Reports differences or incomplete checks.
 Copies are kept with a warning; a regular move keeps the source if verification fails.
@@ -344,20 +344,20 @@ En copia, el resultado se guarda con una advertencia; en el movimiento clásico,
 No reproduzca estas propiedades.</translation>
     </message>
     <message>
-      <location filename="../native/window.cpp" line="131" />
+      <location filename="../native/window.cpp" line="122" />
       <source>Keeps operations between sessions.
 Replaced files are retained for restoration; clearing history removes this possibility.</source>
       <translation>Mantiene las operaciones entre lanzamientos.
 Los archivos reemplazados se conservan para permitir la restauración; la limpieza borra esta historia y esta posibilidad.</translation>
     </message>
     <message>
-      <location filename="../native/window.cpp" line="440" />
+      <location filename="../native/window.cpp" line="427" />
       <source>Keep existing file</source>
       <translation>Mantener el archivo existente</translation>
     </message>
     <message>
       <location filename="../native/window_profiles.cpp" line="109" />
-      <location filename="../native/window.cpp" line="129" />
+      <location filename="../native/window.cpp" line="120" />
       <source>Keep history</source>
       <translation>mantener la historia</translation>
     </message>
@@ -367,39 +367,39 @@ Los archivos reemplazados se conservan para permitir la restauración; la limpie
       <translation>Contexto de destino vacío</translation>
     </message>
     <message>
-      <location filename="../native/window_rows.cpp" line="387" />
+      <location filename="../native/window_rows.cpp" line="417" />
       <source>Checking the source and previously written bytes before resuming</source>
       <translation>Verificar la fuente y los bytes ya escritos antes de continuar</translation>
     </message>
     <message>
-      <location filename="../native/window_rows.cpp" line="366" />
+      <location filename="../native/window_rows.cpp" line="396" />
       <source>Checking resume data…</source>
       <translation>Control de recuperación…</translation>
     </message>
     <message>
-      <location filename="../native/transfer_metrics.h" line="116" />
+      <location filename="../native/transfer_metrics.h" line="118" />
       <source>Checking resume data… · estimating remaining time</source>
       <translation>Control de reanudación… · tiempo restante por estimar</translation>
     </message>
     <message>
-      <location filename="../native/window_rows.cpp" line="397" />
+      <location filename="../native/window_rows.cpp" line="427" />
       <source>Property check incomplete</source>
       <translation>Verificación de propiedad incompleta</translation>
     </message>
     <message>
-      <location filename="../native/window_errors.cpp" line="95" />
+      <location filename="../native/window_errors.cpp" line="98" />
       <location filename="../native/window_errors.cpp" line="54" />
       <location filename="../native/error_report.h" line="32" />
       <source>Copy</source>
       <translation>Copiar</translation>
     </message>
     <message>
-      <location filename="../native/transfer_metrics.h" line="122" />
+      <location filename="../native/transfer_metrics.h" line="124" />
       <source>Copy: </source>
       <translation>Copiar: </translation>
     </message>
     <message>
-      <location filename="../native/window.cpp" line="141" />
+      <location filename="../native/window.cpp" line="129" />
       <source>Creates durable checkpoints and resumes new batches after a crash or restart.
 Deliberately canceled operations are never restarted.
 Existing batches keep their settings.</source>
@@ -408,12 +408,12 @@ Las cancelaciones voluntarias nunca se reinician.
 Los lotes ya agregados mantienen sus opciones.</translation>
     </message>
     <message>
-      <location filename="../native/window.cpp" line="443" />
-      <source>Creates a copy using an available name, such as “file (copy 1).ext”.</source>
-      <translation>Crea la copia con un nombre libre, por ejemplo “archivo (copia 1).ext”.</translation>
+      <location filename="../native/window.cpp" line="430" />
+      <source>Creates a copy using an available name, such as “file (1).ext”.</source>
+      <translation>Crea la copia con un nombre libre, por ejemplo “archivo (1).ext”.</translation>
     </message>
     <message>
-      <location filename="../native/window_errors.cpp" line="90" />
+      <location filename="../native/window_errors.cpp" line="93" />
       <location filename="../native/window_errors.cpp" line="23" />
       <location filename="../native/window_diagnostics.cpp" line="14" />
       <location filename="../native/transfer_diagnostics.h" line="35" />
@@ -439,19 +439,19 @@ Error: %6
       <translation>Solicitud #%1 · %2%3</translation>
     </message>
     <message>
-      <location filename="../native/window.cpp" line="704" />
+      <location filename="../native/window.cpp" line="697" />
       <source>Transfers are still queued or running. Let them finish or cancel the operations before quitting.</source>
       <translation>Las transferencias aún están pendientes o en curso. Permítales completar o cancelar las operaciones antes de salir.</translation>
     </message>
     <message>
-      <location filename="../native/window.cpp" line="335" />
+      <location filename="../native/window.cpp" line="320" />
       <source>Move down</source>
       <translation>Bajar un rango</translation>
     </message>
     <message>
-      <location filename="../native/window_errors.cpp" line="90" />
+      <location filename="../native/window_errors.cpp" line="93" />
       <location filename="../native/window_errors.cpp" line="23" />
-      <location filename="../native/window.cpp" line="308" />
+      <location filename="../native/window.cpp" line="293" />
       <location filename="../native/window.cpp" line="34" />
       <location filename="../native/transfer_tree.h" line="103" />
       <source>Destination</source>
@@ -463,7 +463,7 @@ Error: %6
       <translation>Destino de las copias</translation>
     </message>
     <message>
-      <location filename="../native/window_rows.cpp" line="314" />
+      <location filename="../native/window_rows.cpp" line="339" />
       <source>Remote destination · permissions and dates set by the service · automatic resume unavailable</source>
       <translation>Destino remoto · derechos y fechas definidos por el servicio · recuperación automática no disponible</translation>
     </message>
@@ -480,8 +480,8 @@ Error: %6
 </translation>
     </message>
     <message>
-      <location filename="../native/window_rows.cpp" line="372" />
-      <location filename="../native/window_conflicts.cpp" line="15" />
+      <location filename="../native/window_rows.cpp" line="402" />
+      <location filename="../native/window_conflicts.cpp" line="20" />
       <location filename="../native/error_report.h" line="33" />
       <source>Folder</source>
       <translation>Dosier</translation>
@@ -492,7 +492,7 @@ Error: %6
       <translation>Carpeta de destino</translation>
     </message>
     <message>
-      <location filename="../native/window_rows.cpp" line="383" />
+      <location filename="../native/window_rows.cpp" line="413" />
       <source>Folder moved by renaming</source>
       <translation>Carpeta movida al cambiar el nombre</translation>
     </message>
@@ -503,12 +503,12 @@ Error: %6
     </message>
     <message>
       <location filename="../native/window_profiles.cpp" line="106" />
-      <location filename="../native/window.cpp" line="233" />
+      <location filename="../native/window.cpp" line="218" />
       <source>Global speed limit:</source>
       <translation>Flujo general:</translation>
     </message>
     <message>
-      <location filename="../native/window.cpp" line="248" />
+      <location filename="../native/window.cpp" line="233" />
       <source>Speeds measured over the last five seconds of activity.
 Remaining time covers the whole request; if MD5 speed is unknown, only copy time is estimated.
 Times are approximate.</source>
@@ -517,7 +517,7 @@ El tiempo restante se refiere a toda la solicitud; si se desconoce la tasa de bi
 Los tiempos siguen siendo aproximados.</translation>
     </message>
     <message>
-      <location filename="../native/window.cpp" line="436" />
+      <location filename="../native/window.cpp" line="423" />
       <source>Already at destination</source>
       <translation>Ya en el destino</translation>
     </message>
@@ -527,34 +527,34 @@ Los tiempos siguen siendo aproximados.</translation>
       <translation>Tiempo de espera de lectura de delfines</translation>
     </message>
     <message>
-      <location filename="../native/window_errors.cpp" line="95" />
+      <location filename="../native/window_errors.cpp" line="98" />
       <location filename="../native/window_errors.cpp" line="54" />
       <location filename="../native/error_report.h" line="32" />
       <source>Move</source>
       <translation>Mover</translation>
     </message>
     <message>
-      <location filename="../native/window_rows.cpp" line="310" />
+      <location filename="../native/window_rows.cpp" line="335" />
       <source>Fast move · folder renamed as a whole</source>
       <translation>Movimiento rápido · carpeta renombrada de forma masiva</translation>
     </message>
     <message>
-      <location filename="../native/window_rows.cpp" line="307" />
+      <location filename="../native/window_rows.cpp" line="332" />
       <source>Fast move · local rename</source>
       <translation>Viaje rápido · cambio de nombre local</translation>
     </message>
     <message>
-      <location filename="../native/window_rows.cpp" line="385" />
+      <location filename="../native/window_rows.cpp" line="415" />
       <source>Fast move · no data copied</source>
       <translation>Movimiento rápido · sin copiar</translation>
     </message>
     <message>
-      <location filename="../native/window.cpp" line="333" />
+      <location filename="../native/window.cpp" line="318" />
       <source>Reorder queue</source>
       <translation>Muévete en línea</translation>
     </message>
     <message>
-      <location filename="../native/window.cpp" line="308" />
+      <location filename="../native/window.cpp" line="293" />
       <location filename="../native/transfer_tree.h" line="103" />
       <source>Details</source>
       <translation>Detalles</translation>
@@ -562,12 +562,12 @@ Los tiempos siguen siendo aproximados.</translation>
     <message>
       <location filename="../native/window_completion.cpp" line="25" />
       <location filename="../native/window_completion.cpp" line="9" />
-      <location filename="../native/window.cpp" line="297" />
+      <location filename="../native/window.cpp" line="282" />
       <source>Clears completed operations and the backups needed to restore them.</source>
       <translation>Borra las operaciones completadas y las copias de seguridad, lo que permite restaurarlas.</translation>
     </message>
     <message>
-      <location filename="../native/window.cpp" line="295" />
+      <location filename="../native/window.cpp" line="280" />
       <source>Clear completed operations</source>
       <translation>Borrar operaciones completadas</translation>
     </message>
@@ -582,12 +582,12 @@ Los tiempos siguen siendo aproximados.</translation>
       <translation>Esperando dispositivo</translation>
     </message>
     <message>
-      <location filename="../native/transfer_metrics.h" line="113" />
+      <location filename="../native/transfer_metrics.h" line="115" />
       <source>Waiting for device · verification before resuming</source>
       <translation>Esperando dispositivo · comprobando antes de continuar</translation>
     </message>
     <message>
-      <location filename="../native/transfer_metrics.h" line="120" />
+      <location filename="../native/transfer_metrics.h" line="122" />
       <source>Queued · estimate available when started</source>
       <translation>Esperando · estimación al inicio</translation>
     </message>
@@ -613,12 +613,12 @@ Los tiempos siguen siendo aproximados.</translation>
       <translation>En pausa · conflicto</translation>
     </message>
     <message>
-      <location filename="../native/transfer_metrics.h" line="114" />
+      <location filename="../native/transfer_metrics.h" line="116" />
       <source>Paused · remaining time suspended</source>
       <translation>En pausa · tiempo restante suspendido</translation>
     </message>
     <message>
-      <location filename="../native/window_errors.cpp" line="90" />
+      <location filename="../native/window_errors.cpp" line="93" />
       <location filename="../native/window_errors.cpp" line="23" />
       <location filename="../native/presentation.h" line="52" />
       <source>Error</source>
@@ -630,7 +630,7 @@ Los tiempos siguen siendo aproximados.</translation>
       <translation>Errores</translation>
     </message>
     <message>
-      <location filename="../native/window_errors.cpp" line="88" />
+      <location filename="../native/window_errors.cpp" line="91" />
       <source>Export failed: </source>
       <translation>Exportar imposible: </translation>
     </message>
@@ -653,8 +653,8 @@ Los tiempos siguen siendo aproximados.</translation>
       <location filename="../native/window_profiles.cpp" line="198" />
       <location filename="../native/window_errors.cpp" line="31" />
       <location filename="../native/window_diagnostics.cpp" line="13" />
-      <location filename="../native/window.cpp" line="659" />
-      <location filename="../native/window.cpp" line="96" />
+      <location filename="../native/window.cpp" line="651" />
+      <location filename="../native/window.cpp" line="97" />
       <source>Close</source>
       <translation>Cerrar</translation>
     </message>
@@ -664,7 +664,7 @@ Los tiempos siguen siendo aproximados.</translation>
       <translation>Archivo</translation>
     </message>
     <message>
-      <location filename="../native/window_conflicts.cpp" line="14" />
+      <location filename="../native/window_conflicts.cpp" line="19" />
       <source>File unavailable</source>
       <translation>Archivo no disponible</translation>
     </message>
@@ -674,13 +674,13 @@ Los tiempos siguen siendo aproximados.</translation>
       <translation>Archivo parcial: </translation>
     </message>
     <message>
-      <location filename="../native/window_conflicts.cpp" line="35" />
-      <location filename="../native/window.cpp" line="435" />
+      <location filename="../native/window_conflicts.cpp" line="68" />
+      <location filename="../native/window.cpp" line="422" />
       <source>File to copy</source>
       <translation>Archivo para copiar</translation>
     </message>
     <message>
-      <location filename="../native/window_conflicts.cpp" line="35" />
+      <location filename="../native/window_conflicts.cpp" line="68" />
       <source>File to move</source>
       <translation>Archivo para mover</translation>
     </message>
@@ -769,7 +769,7 @@ Error(es) de %2
   Agregue --md5 para verificar el contenido del archivo.</translation>
     </message>
     <message>
-      <location filename="../native/window.cpp" line="440" />
+      <location filename="../native/window.cpp" line="427" />
       <source>Keep both</source>
       <translation>Mantenga ambos</translation>
     </message>
@@ -780,15 +780,15 @@ Error(es) de %2
     </message>
     <message>
       <location filename="../native/window_profiles.cpp" line="104" />
-      <location filename="../native/window_commands.cpp" line="467" />
-      <location filename="../native/window.cpp" line="239" />
-      <location filename="../native/window.cpp" line="222" />
+      <location filename="../native/window_commands.cpp" line="477" />
+      <location filename="../native/window.cpp" line="224" />
+      <location filename="../native/window.cpp" line="207" />
       <location filename="../native/transfer_diagnostics.h" line="33" />
       <source>Unlimited</source>
       <translation>Ilimitado</translation>
     </message>
     <message>
-      <location filename="../native/clipboard.h" line="108" />
+      <location filename="../native/clipboard.h" line="111" />
       <source>Unable to read files from the Wayland clipboard. Paste again.</source>
       <translation>No se pueden leer archivos del portapapeles de Wayland. Intente pegar nuevamente.</translation>
     </message>
@@ -796,8 +796,8 @@ Error(es) de %2
       <location filename="../native/window_profiles.cpp" line="91" />
       <location filename="../native/window_profiles.cpp" line="51" />
       <location filename="../native/window_profiles.cpp" line="51" />
-      <location filename="../native/window_commands.cpp" line="410" />
-      <location filename="../native/window.cpp" line="156" />
+      <location filename="../native/window_commands.cpp" line="420" />
+      <location filename="../native/window.cpp" line="141" />
       <source>Unable to change Gad's startup setting.</source>
       <translation>No se puede modificar el inicio al iniciar Gad.</translation>
     </message>
@@ -832,7 +832,7 @@ Error(es) de %2
       <translation>El destino está vacío.</translation>
     </message>
     <message>
-      <location filename="../native/window.cpp" line="580" />
+      <location filename="../native/window.cpp" line="572" />
       <source>The language changes immediately without interrupting transfers.</source>
       <translation>El idioma cambia inmediatamente sin interrumpir las transferencias.</translation>
     </message>
@@ -848,30 +848,30 @@ Error(es) de %2
       <translation>La selección no comparte la misma carpeta de destino.</translation>
     </message>
     <message>
-      <location filename="../native/window.cpp" line="151" />
+      <location filename="../native/window.cpp" line="136" />
       <source>Starts Gad in the system tray when you sign in.</source>
       <translation>Inicie Gad en el área de notificación cuando inicie sesión.</translation>
     </message>
     <message>
       <location filename="../native/window_profiles.cpp" line="114" />
-      <location filename="../native/window.cpp" line="149" />
+      <location filename="../native/window.cpp" line="134" />
       <source>Launch at startup</source>
       <translation>Lanzar al inicio</translation>
     </message>
     <message>
-      <location filename="../native/window.cpp" line="318" />
+      <location filename="../native/window.cpp" line="303" />
       <source>Open file</source>
       <translation>Ejecutar archivo</translation>
     </message>
     <message>
       <location filename="../native/window_profiles.cpp" line="117" />
-      <location filename="../native/window.cpp" line="580" />
-      <location filename="../native/window.cpp" line="579" />
+      <location filename="../native/window.cpp" line="572" />
+      <location filename="../native/window.cpp" line="571" />
       <source>Language</source>
       <translation>Idioma</translation>
     </message>
     <message>
-      <location filename="../native/window_commands.cpp" line="498" />
+      <location filename="../native/window_commands.cpp" line="508" />
       <source>The remote mount path has changed; restore the original mount or add the files again.</source>
       <translation>La ruta de montaje remoto ha cambiado; vuelva a la edición original o vuelva a agregar los archivos.</translation>
     </message>
@@ -894,7 +894,7 @@ Error(es) de %2
       <translation>El portapapeles cambió mientras lo leía. Intente pegar nuevamente.</translation>
     </message>
     <message>
-      <location filename="../native/clipboard.h" line="123" />
+      <location filename="../native/clipboard.h" line="126" />
       <source>The clipboard is inaccessible. Try again with the Gad window active.</source>
       <translation>El portapapeles es inaccesible. Vuelve a intentarlo con la ventana de Gad activa.</translation>
     </message>
@@ -904,12 +904,12 @@ Error(es) de %2
       <translation>El portapapeles no contiene una lista de archivos. Copie o corte archivos en su gestor de archivos.</translation>
     </message>
     <message>
-      <location filename="../native/window_rows.cpp" line="386" />
+      <location filename="../native/window_rows.cpp" line="416" />
       <source>Reading and comparing source and destination contents</source>
       <translation>Leer y comparar contenido de origen y destino</translation>
     </message>
     <message>
-      <location filename="../native/window.cpp" line="291" />
+      <location filename="../native/window.cpp" line="276" />
       <source>Menu commands apply to operations.
 Delete handles each selected row according to its state.
 Backspace also restores completed rows.</source>
@@ -923,12 +923,12 @@ El retroceso también restaura las líneas completadas.</translation>
       <translation>Enlace simbólico</translation>
     </message>
     <message>
-      <location filename="../native/window_conflicts.cpp" line="13" />
+      <location filename="../native/window_conflicts.cpp" line="18" />
       <source>Symbolic link → </source>
       <translation>Enlace simbólico → </translation>
     </message>
     <message>
-      <location filename="../native/window.cpp" line="223" />
+      <location filename="../native/window.cpp" line="208" />
       <source>Total speed limit for copies and moves that copy data.
 0 = unlimited.
 Can be changed during transfers; fast renames are not throttled.</source>
@@ -937,12 +937,12 @@ Can be changed during transfers; fast renames are not throttled.</source>
 Editable durante las transferencias; Los cambios de nombre rápidos no se ralentizan.</translation>
     </message>
     <message>
-      <location filename="../native/window.cpp" line="347" />
+      <location filename="../native/window.cpp" line="332" />
       <source>Limit request speed…</source>
       <translation>Limitar la tasa de la solicitud…</translation>
     </message>
     <message>
-      <location filename="../native/window_commands.cpp" line="465" />
+      <location filename="../native/window_commands.cpp" line="475" />
       <source>Limit request speed</source>
       <translation>Limitar el rendimiento de las solicitudes</translation>
     </message>
@@ -952,7 +952,7 @@ Editable durante las transferencias; Los cambios de nombre rápidos no se ralent
       <translation>Lista de archivos del portapapeles no válida.</translation>
     </message>
     <message>
-      <location filename="../native/window_conflicts.cpp" line="49" />
+      <location filename="../native/window_conflicts.cpp" line="85" />
       <source>Batch #%1 — %2</source>
       <translation>Lote #%1 — %2</translation>
     </message>
@@ -967,44 +967,44 @@ Editable durante las transferencias; Los cambios de nombre rápidos no se ralent
       <translation>El acceso remoto tarda demasiado en responder. Verifique su conexión.</translation>
     </message>
     <message>
-      <location filename="../native/window_rows.cpp" line="371" />
+      <location filename="../native/window_rows.cpp" line="401" />
       <source>MD5 </source>
       <translation>MD5 </translation>
     </message>
     <message>
-      <location filename="../native/transfer_metrics.h" line="122" />
+      <location filename="../native/transfer_metrics.h" line="124" />
       <source>MD5: </source>
       <translation>MD5: </translation>
     </message>
     <message>
-      <location filename="../native/window_rows.cpp" line="376" />
+      <location filename="../native/window_rows.cpp" line="406" />
       <source>MD5 OK · </source>
       <translation>MD5 Aceptar · </translation>
     </message>
     <message>
-      <location filename="../native/window.cpp" line="351" />
+      <location filename="../native/window.cpp" line="336" />
       <source>Pause</source>
       <translation>Pausa</translation>
     </message>
     <message>
-      <location filename="../native/window.cpp" line="337" />
+      <location filename="../native/window.cpp" line="322" />
       <source>Changes the priority of queued rows.
 Folders keep their descendants; destinations and active transfers are unchanged.</source>
       <translation>Cambia la prioridad de las líneas de espera.
 Un archivo mantiene a sus descendientes; Los destinos y traslados actuales se mantienen sin cambios.</translation>
     </message>
     <message>
-      <location filename="../native/window.cpp" line="334" />
+      <location filename="../native/window.cpp" line="319" />
       <source>Move up</source>
       <translation>Subir de rango</translation>
     </message>
     <message>
-      <location filename="../native/window.cpp" line="443" />
+      <location filename="../native/window.cpp" line="430" />
       <source>Skips this file and keeps its source, including during moves.</source>
       <translation>No copie este archivo y conserve su fuente, incluso cuando lo mueva.</translation>
     </message>
     <message>
-      <location filename="../native/window_errors.cpp" line="90" />
+      <location filename="../native/window_errors.cpp" line="93" />
       <location filename="../native/window_errors.cpp" line="23" />
       <source>Operation</source>
       <translation>Operación</translation>
@@ -1024,7 +1024,7 @@ Duplicates are grouped together.</source>
 Los duplicados se agrupan.</translation>
     </message>
     <message>
-      <location filename="../native/window.cpp" line="317" />
+      <location filename="../native/window.cpp" line="302" />
       <source>Open containing folder</source>
       <translation>Abrir carpeta de archivos</translation>
     </message>
@@ -1034,12 +1034,12 @@ Los duplicados se agrupan.</translation>
       <translation>Navegar…</translation>
     </message>
     <message>
-      <location filename="../native/window.cpp" line="336" />
+      <location filename="../native/window.cpp" line="321" />
       <source>Move to end of queue</source>
       <translation>Placer en fin de file</translation>
     </message>
     <message>
-      <location filename="../native/window_commands.cpp" line="466" />
+      <location filename="../native/window_commands.cpp" line="476" />
       <source>Limit for each of the %1 selected request(s).
 Applies to all their rows. The global limit still applies.
 0 = unlimited.</source>
@@ -1053,7 +1053,7 @@ Todas sus líneas están afectadas. El límite general sigue siendo aplicable.
       <translation>Varias ventanas de Dolphin aparecen activas. Comience a pegar nuevamente desde la ventana de destino.</translation>
     </message>
     <message>
-      <location filename="../native/window.cpp" line="308" />
+      <location filename="../native/window.cpp" line="293" />
       <location filename="../native/transfer_tree.h" line="103" />
       <source>Progress</source>
       <translation>Progreso</translation>
@@ -1066,28 +1066,28 @@ Todas sus líneas están afectadas. El límite general sigue siendo aplicable.
 </translation>
     </message>
     <message>
-      <location filename="../native/window_rows.cpp" line="461" />
-      <location filename="../native/window_rows.cpp" line="412" />
+      <location filename="../native/window_rows.cpp" line="494" />
+      <location filename="../native/window_rows.cpp" line="442" />
       <source>Properties: %1 warning(s)</source>
       <translation>Propiedades: Advertencia(s) %1</translation>
     </message>
     <message>
-      <location filename="../native/window_rows.cpp" line="397" />
+      <location filename="../native/window_rows.cpp" line="427" />
       <source>Properties differ</source>
       <translation>Diferentes propiedades</translation>
     </message>
     <message>
-      <location filename="../native/window_rows.cpp" line="397" />
+      <location filename="../native/window_rows.cpp" line="427" />
       <source>Visible properties match</source>
       <translation>Mismas propiedades visibles</translation>
     </message>
     <message>
-      <location filename="../native/window_rows.cpp" line="461" />
+      <location filename="../native/window_rows.cpp" line="494" />
       <source>Properties verified: %1</source>
       <translation>Propiedades verificadas: %1</translation>
     </message>
     <message>
-      <location filename="../native/window.cpp" line="250" />
+      <location filename="../native/window.cpp" line="235" />
       <source>Ready to copy</source>
       <translation>Listo para copiar</translation>
     </message>
@@ -1097,7 +1097,7 @@ Todas sus líneas están afectadas. El límite general sigue siendo aplicable.
       <translation>Falta el dispositivo · pausado</translation>
     </message>
     <message>
-      <location filename="../native/window.cpp" line="516" />
+      <location filename="../native/window.cpp" line="506" />
       <location filename="../native/completion_plan.h" line="11" />
       <source>Quit Gad</source>
       <translation>Gad que se rinde</translation>
@@ -1113,7 +1113,7 @@ Todas sus líneas están afectadas. El límite general sigue siendo aplicable.
       <translation>Informe de texto (*.txt);;Informe JSON (*.json)</translation>
     </message>
     <message>
-      <location filename="../native/window.cpp" line="103" />
+      <location filename="../native/window.cpp" line="104" />
       <source>Reads and compares source and destination contents before marking each file complete.
 Applies to new transfers, including those started from Dolphin.</source>
       <translation>Vuelve a leer y compara el contenido de origen y de destino antes de enviar cada archivo.
@@ -1125,7 +1125,7 @@ Aplica a nuevas transferencias, incluidas las de Dolphin.</translation>
       <translation>Renovar</translation>
     </message>
     <message>
-      <location filename="../native/window_rows.cpp" line="304" />
+      <location filename="../native/window_rows.cpp" line="329" />
       <source>Restoration requested · waiting for active transfers to finish</source>
       <translation>Renovación solicitada · esperando a que se completen las transferencias activas</translation>
     </message>
@@ -1135,7 +1135,7 @@ Aplica a nuevas transferencias, incluidas las de Dolphin.</translation>
       <translation>Reforma pendiente</translation>
     </message>
     <message>
-      <location filename="../native/transfer_metrics.h" line="119" />
+      <location filename="../native/transfer_metrics.h" line="121" />
       <source>Restoring · remaining time unknown</source>
       <translation>Reforma · tiempo restante indefinido</translation>
     </message>
@@ -1145,57 +1145,56 @@ Aplica a nuevas transferencias, incluidas las de Dolphin.</translation>
       <translation>Restauración…</translation>
     </message>
     <message>
-      <location filename="../native/window.cpp" line="443" />
+      <location filename="../native/window.cpp" line="430" />
       <source>Replaces the destination with the source.
 The previous destination is retained in the restoration journal.</source>
       <translation>Reemplaza el destino con la fuente.
 El destino anterior se conserva en el registro de restauración.</translation>
     </message>
     <message>
-      <location filename="../native/window.cpp" line="440" />
+      <location filename="../native/window.cpp" line="427" />
       <source>Replace existing file</source>
       <translation>Reemplazar archivo existente</translation>
     </message>
     <message>
-      <location filename="../native/transfer_metrics.h" line="118" />
+      <location filename="../native/transfer_metrics.h" line="120" />
       <source>Local rename · no data copied</source>
       <translation>Cambio de nombre local · sin copiar datos</translation>
     </message>
     <message>
-      <location filename="../native/window.cpp" line="352" />
+      <location filename="../native/window.cpp" line="337" />
       <source>Resume</source>
       <translation>para reanudar</translation>
     </message>
     <message>
       <location filename="../native/window_profiles.cpp" line="109" />
-      <location filename="../native/window.cpp" line="139" />
+      <location filename="../native/window.cpp" line="127" />
       <source>Resume after interruption</source>
       <translation>Reanudar después de la interrupción</translation>
     </message>
     <message>
       <location filename="../native/window_rows.cpp" line="76" />
-      <location filename="../native/window_rows.cpp" line="58" />
       <source>Resume queue</source>
       <translation>Reanudar la línea</translation>
     </message>
     <message>
-      <location filename="../native/window.cpp" line="356" />
+      <location filename="../native/window.cpp" line="341" />
       <source>Resume interrupted batches</source>
       <translation>Reanudar lotes interrumpidos</translation>
     </message>
     <message>
-      <location filename="../native/window_rows.cpp" line="390" />
+      <location filename="../native/window_rows.cpp" line="420" />
       <source>Resumed from </source>
       <translation>Tomado de </translation>
     </message>
     <message>
-      <location filename="../native/window_rows.cpp" line="373" />
+      <location filename="../native/window_rows.cpp" line="403" />
       <source>Resume </source>
       <translation>Vuelta </translation>
     </message>
     <message>
-      <location filename="../native/window_commands.cpp" line="313" />
-      <location filename="../native/window_commands.cpp" line="268" />
+      <location filename="../native/window_commands.cpp" line="323" />
+      <location filename="../native/window_commands.cpp" line="278" />
       <location filename="../native/application.cpp" line="234" />
       <source>Invalid request</source>
       <translation>Solicitud no válida</translation>
@@ -1206,7 +1205,7 @@ El destino anterior se conserva en el registro de restauración.</translation>
       <translation>Restauración incompleta</translation>
     </message>
     <message>
-      <location filename="../native/window.cpp" line="372" />
+      <location filename="../native/window.cpp" line="357" />
       <source>Remove from list / stop</source>
       <translation>Eliminar de la lista/detener</translation>
     </message>
@@ -1216,7 +1215,7 @@ El destino anterior se conserva en el registro de restauración.</translation>
       <translation>Reactiva las líneas canceladas después de que hayan sido restauradas a un estado preparatorio.</translation>
     </message>
     <message>
-      <location filename="../native/window.cpp" line="353" />
+      <location filename="../native/window.cpp" line="338" />
       <source>Reactivate canceled rows</source>
       <translation>Reactivar líneas canceladas</translation>
     </message>
@@ -1248,14 +1247,14 @@ La pausa global sigue siendo aplicable.</translation>
     </message>
     <message>
       <location filename="../native/window_errors.cpp" line="26" />
-      <location filename="../native/window.cpp" line="354" />
+      <location filename="../native/window.cpp" line="339" />
       <source>Retry failed files only</source>
       <translation>Reintentar sólo archivos de error</translation>
     </message>
     <message>
-      <location filename="../native/window_errors.cpp" line="90" />
+      <location filename="../native/window_errors.cpp" line="93" />
       <location filename="../native/window_errors.cpp" line="23" />
-      <location filename="../native/window.cpp" line="308" />
+      <location filename="../native/window.cpp" line="293" />
       <location filename="../native/window.cpp" line="30" />
       <location filename="../native/transfer_tree.h" line="103" />
       <source>Source</source>
@@ -1267,18 +1266,18 @@ La pausa global sigue siendo aplicable.</translation>
       <translation>Fuente de copia no válida.</translation>
     </message>
     <message>
-      <location filename="../native/window.cpp" line="312" />
+      <location filename="../native/window.cpp" line="297" />
       <source>Delete: removes completed rows, cancels active rows, and removes queued rows. Backspace: restores selected completed copies and moves; otherwise acts like Delete. Two operations can run together on separate disks. Right-click: Process next and Reorder queue change the order of queued batches.</source>
       <translation>Eliminar: elimina líneas completadas, cancela líneas actuales y elimina líneas pendientes. Retroceso: Restaura las copias completadas y los movimientos seleccionados; de lo contrario actúa como Del. Dos operaciones pueden avanzar juntas si sus discos son distintos. Al hacer clic derecho: Procesar siguiente y Mover a cola modifican el orden de los lotes pendientes.</translation>
     </message>
     <message>
       <location filename="../native/window_profiles.cpp" line="116" />
-      <location filename="../native/window.cpp" line="564" />
+      <location filename="../native/window.cpp" line="556" />
       <source>System</source>
       <translation>Sistema</translation>
     </message>
     <message>
-      <location filename="../native/window.cpp" line="323" />
+      <location filename="../native/window.cpp" line="308" />
       <source>Select entire batch</source>
       <translation>Seleccionar todo el lote</translation>
     </message>
@@ -1288,7 +1287,7 @@ La pausa global sigue siendo aplicable.</translation>
       <translation>Seleccione un solo archivo para iniciarlo.</translation>
     </message>
     <message>
-      <location filename="../native/window_conflicts.cpp" line="16" />
+      <location filename="../native/window_conflicts.cpp" line="21" />
       <source>Size: </source>
       <translation>Tamaño : </translation>
     </message>
@@ -1305,25 +1304,24 @@ La pausa global sigue siendo aplicable.</translation>
       <translation>Todos los archivos</translation>
     </message>
     <message>
-      <location filename="../native/window.cpp" line="270" />
+      <location filename="../native/window.cpp" line="255" />
       <source>Cancel all</source>
       <translation>Cancelar todo</translation>
     </message>
     <message>
-      <location filename="../native/window.cpp" line="278" />
+      <location filename="../native/window.cpp" line="263" />
       <source>Cancel all and restore</source>
       <translation>Deshacer todo y volver a ponerlo como antes.</translation>
     </message>
     <message>
       <location filename="../native/window_rows.cpp" line="76" />
-      <location filename="../native/window_rows.cpp" line="58" />
-      <location filename="../native/window.cpp" line="511" />
-      <location filename="../native/window.cpp" line="257" />
+      <location filename="../native/window.cpp" line="500" />
+      <location filename="../native/window.cpp" line="242" />
       <source>Pause all</source>
       <translation>pausar todo</translation>
     </message>
     <message>
-      <location filename="../native/window.cpp" line="332" />
+      <location filename="../native/window.cpp" line="317" />
       <source>Process next</source>
       <translation>Proceso siguiente</translation>
     </message>
@@ -1349,7 +1347,7 @@ Copiado: bytes %2 / %3
 </translation>
     </message>
     <message>
-      <location filename="../native/window_conflicts.cpp" line="61" />
+      <location filename="../native/window_conflicts.cpp" line="97" />
       <source>A file already exists</source>
       <translation>Ya existe un archivo</translation>
     </message>
@@ -1376,7 +1374,7 @@ Copiado: bytes %2 / %3
       <translation>Utilice un archivo local o una dirección kdeconnect://, ftp://, sftp:// o smb://.</translation>
     </message>
     <message>
-      <location filename="../native/window.cpp" line="650" />
+      <location filename="../native/window.cpp" line="642" />
       <source>Version: %1
 Build date: %2</source>
       <translation>Versión: %1
@@ -1388,7 +1386,7 @@ Fecha de compilación: %2</translation>
       <translation>Ver en lista</translation>
     </message>
     <message>
-      <location filename="../native/window.cpp" line="419" />
+      <location filename="../native/window.cpp" line="404" />
       <source>Show file in list</source>
       <translation>Ver archivo en la lista</translation>
     </message>
@@ -1398,26 +1396,26 @@ Fecha de compilación: %2</translation>
       <translation>Verificación MD5…</translation>
     </message>
     <message>
-      <location filename="../native/window.cpp" line="358" />
+      <location filename="../native/window.cpp" line="343" />
       <source>Verifies and resumes interrupted batches containing the selected rows, without copying completed files again.</source>
       <translation>Luego, las comprobaciones reanudan los lotes interrumpidos que contienen las líneas seleccionadas, sin copiar sus archivos completos.</translation>
     </message>
     <message>
       <location filename="../native/window_profiles.cpp" line="109" />
-      <location filename="../native/window.cpp" line="101" />
+      <location filename="../native/window.cpp" line="102" />
       <source>Verify files using MD5</source>
       <translation>Verificar archivos por MD5</translation>
     </message>
     <message>
       <location filename="../native/window_profiles.cpp" line="109" />
-      <location filename="../native/window.cpp" line="110" />
+      <location filename="../native/window.cpp" line="108" />
       <location filename="../native/application.cpp" line="103" />
       <source>Verify properties</source>
       <translation>Consultar propiedades</translation>
     </message>
     <message>
       <location filename="../native/window_profiles.cpp" line="109" />
-      <location filename="../native/window.cpp" line="119" />
+      <location filename="../native/window.cpp" line="114" />
       <source>Check available space</source>
       <translation>Consultar espacio disponible</translation>
     </message>
@@ -1429,17 +1427,17 @@ Fecha de compilación: %2</translation>
 </translation>
     </message>
     <message>
-      <location filename="../native/transfer_metrics.h" line="123" />
+      <location filename="../native/transfer_metrics.h" line="125" />
       <source>calculating speed… · estimating remaining time</source>
       <translation>cálculo de flujo… · tiempo restante para estimar</translation>
     </message>
     <message>
-      <location filename="../native/transfer_metrics.h" line="103" />
+      <location filename="../native/transfer_metrics.h" line="105" />
       <source>unknown</source>
       <translation>indeterminado</translation>
     </message>
     <message>
-      <location filename="../native/window.cpp" line="650" />
+      <location filename="../native/window.cpp" line="642" />
       <source>not specified</source>
       <translation>no informado</translation>
     </message>
@@ -1449,25 +1447,25 @@ Fecha de compilación: %2</translation>
       <translation>para decidir</translation>
     </message>
     <message>
-      <location filename="../native/transfer_metrics.h" line="115" />
+      <location filename="../native/transfer_metrics.h" line="117" />
       <source>Decision required · remaining time unknown</source>
       <translation>Por decidir · tiempo restante indeterminado</translation>
     </message>
     <message>
-      <location filename="../native/window.cpp" line="454" />
+      <location filename="../native/window.cpp" line="441" />
       <source>About</source>
       <translation>Acerca de</translation>
     </message>
     <message>
-      <location filename="../native/window.cpp" line="644" />
+      <location filename="../native/window.cpp" line="636" />
       <source>About Gad</source>
       <translation>Acerca de Gad</translation>
     </message>
     <message>
-      <location filename="../native/window_errors.cpp" line="90" />
+      <location filename="../native/window_errors.cpp" line="93" />
       <location filename="../native/window_errors.cpp" line="23" />
       <location filename="../native/window_diagnostics.cpp" line="14" />
-      <location filename="../native/window.cpp" line="308" />
+      <location filename="../native/window.cpp" line="293" />
       <location filename="../native/transfer_tree.h" line="103" />
       <source>Status</source>
       <translation>estado</translation>
@@ -1566,13 +1564,13 @@ Restaura el orden de la cola para mover las líneas.</translation>
       <translation>Eliminar esta columna de la clasificación</translation>
     </message>
     <message>
-      <location filename="../native/window.cpp" line="308" />
+      <location filename="../native/window.cpp" line="293" />
       <location filename="../native/transfer_tree.h" line="103" />
       <source>Order</source>
       <translation>Orden</translation>
     </message>
     <message>
-      <location filename="../native/window_rows.cpp" line="180" />
+      <location filename="../native/window_rows.cpp" line="199" />
       <source>Batch #%1</source>
       <translation>Lote #%1</translation>
     </message>
@@ -1590,12 +1588,12 @@ Esta no es una orden final: las transferencias pueden progresar en paralelo.</tr
     </message>
     <message>
       <location filename="../native/window_profiles.cpp" line="110" />
-      <location filename="../native/window.cpp" line="188" />
+      <location filename="../native/window.cpp" line="173" />
       <source>Include hidden items</source>
       <translation>Incluir elementos ocultos</translation>
     </message>
     <message>
-      <location filename="../native/window.cpp" line="189" />
+      <location filename="../native/window.cpp" line="174" />
       <source>Hidden items have a name starting with a dot.
 This option applies to new copies and moves only.</source>
       <translation>Los elementos ocultos tienen nombres que comienzan con un punto.
@@ -1611,17 +1609,17 @@ Las carpetas excluidas no se exploran.
 Los artículos excluidos permanecen en origen cuando viajan.</translation>
     </message>
     <message>
-      <location filename="../native/window_commands.cpp" line="513" />
+      <location filename="../native/window_commands.cpp" line="523" />
       <source>%1 folder rule(s) · %2 file rule(s)</source>
       <translation>Regla(s) de carpeta %1 · Regla(s) de archivo %2</translation>
     </message>
     <message>
-      <location filename="../native/window_commands.cpp" line="513" />
+      <location filename="../native/window_commands.cpp" line="523" />
       <source>No name exclusions</source>
       <translation>Sin exclusión de nombre</translation>
     </message>
     <message>
-      <location filename="../native/window_commands.cpp" line="531" />
+      <location filename="../native/window_commands.cpp" line="541" />
       <source>One name pattern per line, at any depth.
 * matches any text; ? matches one character.
 Folder exclusions skip their entire contents.
@@ -1633,29 +1631,29 @@ Las normas se refieren a nuevas transferencias; Los artículos excluidos permane
     </message>
     <message>
       <location filename="../native/window_profiles.cpp" line="112" />
-      <location filename="../native/window_commands.cpp" line="535" />
+      <location filename="../native/window_commands.cpp" line="545" />
       <source>Excluded folders</source>
       <translation>Archivos excluidos</translation>
     </message>
     <message>
       <location filename="../native/window_profiles.cpp" line="112" />
-      <location filename="../native/window_commands.cpp" line="536" />
+      <location filename="../native/window_commands.cpp" line="546" />
       <source>Excluded files and symbolic links</source>
       <translation>Archivos excluidos y enlaces simbólicos.</translation>
     </message>
     <message>
-      <location filename="../native/window_rows.cpp" line="303" />
+      <location filename="../native/window_rows.cpp" line="328" />
       <source>No items to transfer after exclusions.</source>
       <translation>No hay artículos para transferir después de exclusiones.</translation>
     </message>
     <message>
       <location filename="../native/window_profiles.cpp" line="109" />
-      <location filename="../native/window.cpp" line="191" />
+      <location filename="../native/window.cpp" line="176" />
       <source>Allow duplication in the same folder</source>
       <translation>Permitir duplicación en la misma carpeta</translation>
     </message>
     <message>
-      <location filename="../native/window.cpp" line="192" />
+      <location filename="../native/window.cpp" line="177" />
       <source>Copying into the source folder creates name_copied1, name_copied2, etc.
 File extensions are preserved.
 Applies to new copies only; moves are not duplicated.</source>
@@ -1664,58 +1662,58 @@ Se conservan las extensiones de archivo.
 Solo se aplica a las nuevas copias; los movimientos no se duplican.</translation>
     </message>
     <message>
-      <location filename="../native/window.cpp" line="88" />
-      <location filename="../native/window.cpp" line="83" />
-      <location filename="../native/window.cpp" line="78" />
+      <location filename="../native/window.cpp" line="89" />
+      <location filename="../native/window.cpp" line="84" />
+      <location filename="../native/window.cpp" line="79" />
       <source>Settings</source>
       <translation>Configuración</translation>
     </message>
     <message>
-      <location filename="../native/window.cpp" line="80" />
+      <location filename="../native/window.cpp" line="81" />
       <source>Options…</source>
       <translation>Opciones…</translation>
     </message>
     <message>
-      <location filename="../native/window.cpp" line="466" />
-      <location filename="../native/window.cpp" line="88" />
+      <location filename="../native/window.cpp" line="453" />
+      <location filename="../native/window.cpp" line="89" />
       <source>Shortcuts</source>
       <translation>Atajos</translation>
     </message>
     <message>
       <location filename="../native/window_profiles.cpp" line="114" />
-      <location filename="../native/window.cpp" line="467" />
+      <location filename="../native/window.cpp" line="454" />
       <source>Ctrl+V with Gad in Dolphin</source>
       <translation>Ctrl+V con Gad en Dolphin</translation>
     </message>
     <message>
       <location filename="../native/window_profiles.cpp" line="114" />
-      <location filename="../native/window.cpp" line="476" />
+      <location filename="../native/window.cpp" line="463" />
       <source>Ctrl+V with Gad in Konqueror</source>
       <translation>Ctrl+V con Gad en Konqueror</translation>
     </message>
     <message>
-      <location filename="../native/window.cpp" line="471" />
+      <location filename="../native/window.cpp" line="458" />
       <source>Restart Dolphin after changing its shortcut.</source>
       <translation>Reinicie Dolphin después de cambiar su atajo.</translation>
     </message>
     <message>
-      <location filename="../native/window.cpp" line="477" />
+      <location filename="../native/window.cpp" line="464" />
       <source>Applies to Konqueror launched with Gad. Text pastes remain native.</source>
       <translation>Se aplica a Konqueror iniciado con Gad. El pegado de texto sigue siendo nativo.</translation>
     </message>
     <message>
-      <location filename="../native/window.cpp" line="480" />
+      <location filename="../native/window.cpp" line="467" />
       <source>Open Konqueror with Gad</source>
       <translation>Abrir Konqueror con Gad</translation>
     </message>
     <message>
+      <location filename="../native/window_commands.cpp" line="209" />
       <location filename="../native/window_commands.cpp" line="199" />
-      <location filename="../native/window_commands.cpp" line="189" />
       <source>Unable to change the Dolphin shortcut.</source>
       <translation>No se puede cambiar el atajo de Dolphin.</translation>
     </message>
     <message>
-      <location filename="../native/window.cpp" line="482" />
+      <location filename="../native/window.cpp" line="471" />
       <source>Unable to start Konqueror.</source>
       <translation>No se puede iniciar Konqueror.</translation>
     </message>
@@ -1735,7 +1733,7 @@ Solo se aplica a las nuevas copias; los movimientos no se duplican.</translation
       <translation>Ya existe un perfil con este nombre.</translation>
     </message>
     <message>
-      <location filename="../native/window.cpp" line="240" />
+      <location filename="../native/window.cpp" line="225" />
       <source>Applies to new requests only.
 Existing requests and the global speed limit stay unchanged.</source>
       <translation>Solo se aplica a las nuevas solicitudes.
@@ -1754,7 +1752,7 @@ Las solicitudes existentes y el límite global no cambian.</translation>
     </message>
     <message>
       <location filename="../native/window_profiles.cpp" line="106" />
-      <location filename="../native/window.cpp" line="243" />
+      <location filename="../native/window.cpp" line="228" />
       <source>Default limit for new requests:</source>
       <translation>Límite predeterminado para nuevas solicitudes:</translation>
     </message>
@@ -1764,16 +1762,16 @@ Las solicitudes existentes y el límite global no cambian.</translation>
       <translation>Eliminar perfil</translation>
     </message>
     <message>
-      <location filename="../native/window_commands.cpp" line="267" />
+      <location filename="../native/window_commands.cpp" line="277" />
       <location filename="../native/transfer_profiles.h" line="38" />
       <source>Enter a profile name (up to 100 characters).</source>
       <translation>Introduzca un nombre de perfil (máximo 100 caracteres).</translation>
     </message>
     <message>
-      <location filename="../native/window_commands.cpp" line="321" />
-      <location filename="../native/window_commands.cpp" line="315" />
-      <location filename="../native/window_commands.cpp" line="285" />
-      <location filename="../native/window_commands.cpp" line="235" />
+      <location filename="../native/window_commands.cpp" line="331" />
+      <location filename="../native/window_commands.cpp" line="325" />
+      <location filename="../native/window_commands.cpp" line="295" />
+      <location filename="../native/window_commands.cpp" line="245" />
       <location filename="../native/transfer_profiles.h" line="97" />
       <location filename="../native/transfer_profiles.h" line="93" />
       <location filename="../native/transfer_profiles.h" line="44" />
@@ -1861,9 +1859,9 @@ Las solicitudes existentes y el límite global no cambian.</translation>
       <location filename="../native/window_profiles.cpp" line="46" />
       <location filename="../native/window_profiles.cpp" line="43" />
       <location filename="../native/window_profiles.cpp" line="32" />
-      <location filename="../native/window_commands.cpp" line="319" />
-      <location filename="../native/window_commands.cpp" line="277" />
-      <location filename="../native/window.cpp" line="707" />
+      <location filename="../native/window_commands.cpp" line="329" />
+      <location filename="../native/window_commands.cpp" line="287" />
+      <location filename="../native/window.cpp" line="700" />
       <source>Settings are already being applied.</source>
       <translation>Ya se están aplicando ajustes.</translation>
     </message>
@@ -1897,38 +1895,38 @@ Applying a profile does not change the destination or start a transfer.</source>
 Aplicar un perfil no cambia el destino ni inicia transferencias.</translation>
     </message>
     <message>
-      <location filename="../native/window_commands.cpp" line="275" />
+      <location filename="../native/window_commands.cpp" line="285" />
       <source>Transfer profile not found.</source>
       <translation>No se encuentra el perfil de transferencia.</translation>
     </message>
     <message>
-      <location filename="../native/window.cpp" line="202" />
+      <location filename="../native/window.cpp" line="187" />
       <source>Ask</source>
       <translation>Preguntar</translation>
     </message>
     <message>
       <location filename="../native/window_profiles.cpp" line="106" />
-      <location filename="../native/window.cpp" line="203" />
+      <location filename="../native/window.cpp" line="188" />
       <source>File conflicts:</source>
       <translation>Conflictos de archivos:</translation>
     </message>
     <message>
-      <location filename="../native/window.cpp" line="202" />
+      <location filename="../native/window.cpp" line="187" />
       <source>Keep both files</source>
       <translation>Conservar ambos archivos</translation>
     </message>
     <message>
-      <location filename="../native/window.cpp" line="202" />
+      <location filename="../native/window.cpp" line="187" />
       <source>Replace older files only</source>
       <translation>Reemplazar solo archivos más antiguos</translation>
     </message>
     <message>
-      <location filename="../native/window.cpp" line="202" />
+      <location filename="../native/window.cpp" line="187" />
       <source>Skip existing files</source>
       <translation>Omitir archivos existentes</translation>
     </message>
     <message>
-      <location filename="../native/window.cpp" line="205" />
+      <location filename="../native/window.cpp" line="190" />
       <source>Applies to new requests and is saved in profiles.
 Existing folders are merged.
 Older means a strictly earlier modification time; equal or newer files are kept.
@@ -1975,12 +1973,12 @@ Las fechas ilegibles o los enlaces simbólicos detienen el archivo en lugar de r
       <translation>y</translation>
     </message>
     <message>
-      <location filename="../native/window_rows.cpp" line="180" />
+      <location filename="../native/window_rows.cpp" line="199" />
       <source>Added:</source>
       <translation>Añadido:</translation>
     </message>
     <message>
-      <location filename="../native/window_rows.cpp" line="179" />
+      <location filename="../native/window_rows.cpp" line="198" />
       <source>Unknown date (older history)</source>
       <translation>Fecha desconocida (historial antiguo)</translation>
     </message>
@@ -2085,7 +2083,7 @@ El historial debe conservarse; las operaciones borradas no se pueden buscar.</tr
       <translation>Preparando operaciones de archivos o esperando entrada/salida.</translation>
     </message>
     <message>
-      <location filename="../native/transfer_diagnostics.h" line="66" />
+      <location filename="../native/transfer_diagnostics.h" line="68" />
       <source>Property verification is enabled; this setting alone does not prove it is causing a delay.</source>
       <translation>La verificación de propiedades está activada; este ajuste por sí solo no demuestra que cause un retraso.</translation>
     </message>
@@ -2121,8 +2119,8 @@ El historial debe conservarse; las operaciones borradas no se pueden buscar.</tr
     </message>
     <message>
       <location filename="../native/window_diagnostics.cpp" line="14" />
-      <location filename="../native/window.cpp" line="493" />
-      <location filename="../native/window.cpp" line="88" />
+      <location filename="../native/window.cpp" line="482" />
+      <location filename="../native/window.cpp" line="89" />
       <source>Speed limits</source>
       <translation>Límites de velocidad</translation>
     </message>
@@ -2132,7 +2130,7 @@ El historial debe conservarse; las operaciones borradas no se pueden buscar.</tr
       <translation>Diagnóstico de transferencias</translation>
     </message>
     <message>
-      <location filename="../native/window.cpp" line="499" />
+      <location filename="../native/window.cpp" line="488" />
       <source>Transfer diagnostics…</source>
       <translation>Diagnóstico de transferencias…</translation>
     </message>
@@ -2178,12 +2176,12 @@ El historial debe conservarse; las operaciones borradas no se pueden buscar.</tr
     </message>
     <message>
       <location filename="../native/window_profiles.cpp" line="108" />
-      <location filename="../native/window.cpp" line="173" />
+      <location filename="../native/window.cpp" line="158" />
       <source>Verify fast moves</source>
       <translation>Verificar movimientos rápidos</translation>
     </message>
     <message>
-      <location filename="../native/window.cpp" line="174" />
+      <location filename="../native/window.cpp" line="159" />
       <source>After a local rename, checks identity, type, size, modification time, permissions, owner/group, symbolic links, the complete tree and removal of the original path.
 Does not read file contents; MD5 remains a separate option that uses the copy path.
 A failed check keeps the moved result and its restoration journal.
@@ -2194,18 +2192,18 @@ Si falla, conserva el resultado movido y su diario de restauración.
 Se aplica a nuevas solicitudes y se guarda en los perfiles.</translation>
     </message>
     <message>
-      <location filename="../native/window_rows.cpp" line="378" />
-      <location filename="../native/transfer_metrics.h" line="117" />
+      <location filename="../native/window_rows.cpp" line="408" />
+      <location filename="../native/transfer_metrics.h" line="119" />
       <source>Verifying fast move · metadata and paths</source>
       <translation>Verificando movimiento rápido · metadatos y rutas</translation>
     </message>
     <message>
-      <location filename="../native/window_rows.cpp" line="379" />
+      <location filename="../native/window_rows.cpp" line="409" />
       <source>Fast move verified · identity and metadata</source>
       <translation>Movimiento rápido verificado · identidad y metadatos</translation>
     </message>
     <message>
-      <location filename="../native/window_rows.cpp" line="381" />
+      <location filename="../native/window_rows.cpp" line="411" />
       <source>Checked path:</source>
       <translation>Ruta comprobada:</translation>
     </message>
@@ -2227,8 +2225,8 @@ Se aplica a nuevas solicitudes y se guarda en los perfiles.</translation>
     <message>
       <location filename="../native/window_profiles.cpp" line="42" />
       <location filename="../native/window_profiles.cpp" line="31" />
-      <location filename="../native/window_commands.cpp" line="308" />
-      <location filename="../native/window_commands.cpp" line="264" />
+      <location filename="../native/window_commands.cpp" line="318" />
+      <location filename="../native/window_commands.cpp" line="274" />
       <source>A completion action is being dispatched; no operation was added</source>
       <translation>Se está enviando una acción de fin de cola; no se añadió ninguna operación</translation>
     </message>
@@ -2305,16 +2303,16 @@ Se aplica a nuevas solicitudes y se guarda en los perfiles.</translation>
     </message>
     <message>
       <location filename="../native/window_completion.cpp" line="87" />
-      <location filename="../native/window_commands.cpp" line="316" />
-      <location filename="../native/window_commands.cpp" line="286" />
-      <location filename="../native/window_commands.cpp" line="244" />
+      <location filename="../native/window_commands.cpp" line="326" />
+      <location filename="../native/window_commands.cpp" line="296" />
+      <location filename="../native/window_commands.cpp" line="254" />
       <source>Invalid completion action</source>
       <translation>Acción de fin de cola no válida</translation>
     </message>
     <message>
-      <location filename="../native/window_commands.cpp" line="317" />
-      <location filename="../native/window_commands.cpp" line="287" />
-      <location filename="../native/window_commands.cpp" line="245" />
+      <location filename="../native/window_commands.cpp" line="327" />
+      <location filename="../native/window_commands.cpp" line="297" />
+      <location filename="../native/window_commands.cpp" line="255" />
       <source>Invalid countdown: use 5 to 3600 whole seconds.</source>
       <translation>Cuenta atrás no válida: use un número entero de 5 a 3600 segundos.</translation>
     </message>
@@ -2401,18 +2399,18 @@ Se aplica a nuevas solicitudes y se guarda en los perfiles.</translation>
     </message>
     <message>
       <location filename="../native/window_profiles.cpp" line="115" />
-      <location filename="../native/window.cpp" line="483" />
+      <location filename="../native/window.cpp" line="472" />
       <source>Ctrl+V with Gad in Krusader</source>
       <translation>Ctrl+V con Gad en Krusader</translation>
     </message>
     <message>
-      <location filename="../native/window.cpp" line="487" />
+      <location filename="../native/window.cpp" line="476" />
       <source>Restart Krusader after changing its shortcut. Gad pastes files into the active panel. F5 and F6 remain unchanged.</source>
       <translation>Reinicia Krusader después de cambiar el atajo. Gad pega los archivos en el panel activo. F5 y F6 no cambian.</translation>
     </message>
     <message>
+      <location filename="../native/window_commands.cpp" line="234" />
       <location filename="../native/window_commands.cpp" line="224" />
-      <location filename="../native/window_commands.cpp" line="214" />
       <source>Unable to change the Krusader shortcut.</source>
       <translation>No se ha podido cambiar el atajo de Krusader.</translation>
     </message>
@@ -2628,8 +2626,8 @@ Se aplica a nuevas solicitudes y se guarda en los perfiles.</translation>
       <translation>Iniciar</translation>
     </message>
     <message>
-      <location filename="../native/window_rows.cpp" line="363" />
-      <location filename="../native/window_rows.cpp" line="292" />
+      <location filename="../native/window_rows.cpp" line="393" />
+      <location filename="../native/window_rows.cpp" line="317" />
       <location filename="../native/transfer_diagnostics.h" line="36" />
       <source>Ready to start</source>
       <translation>Listo para iniciar</translation>
@@ -2645,7 +2643,7 @@ Se aplica a nuevas solicitudes y se guarda en los perfiles.</translation>
       <translation>Inicia los archivos añadidos manualmente cuando sus listas estén listas. El pegado desde el portapapeles se inicia automáticamente. Se respeta la pausa global.</translation>
     </message>
     <message>
-      <location filename="../native/window.cpp" line="259" />
+      <location filename="../native/window.cpp" line="244" />
       <source>Starts the prepared queue, pauses active transfers, or resumes the paused queue.</source>
       <translation>Inicia la cola preparada, pausa las transferencias activas o reanuda la cola en pausa.</translation>
     </message>
@@ -2655,7 +2653,7 @@ Se aplica a nuevas solicitudes y se guarda en los perfiles.</translation>
       <translation>Nada que deshacer</translation>
     </message>
     <message>
-      <location filename="../native/window_rows.cpp" line="200" />
+      <location filename="../native/window_rows.cpp" line="221" />
       <source>Limit: %1</source>
       <translation>Límite: %1</translation>
     </message>
@@ -2783,19 +2781,19 @@ Un error, una transferencia cancelada o una solicitud eliminada desactiva la acc
     </message>
     <message>
       <location filename="../native/window_profiles.cpp" line="105" />
-      <location filename="../native/window.cpp" line="493" />
-      <location filename="../native/window.cpp" line="88" />
+      <location filename="../native/window.cpp" line="482" />
+      <location filename="../native/window.cpp" line="89" />
       <source>Batch completion</source>
       <translation>Fin del lote</translation>
     </message>
     <message>
       <location filename="../native/window_profiles.cpp" line="113" />
-      <location filename="../native/window.cpp" line="176" />
+      <location filename="../native/window.cpp" line="161" />
       <source>Show transfer progress in KDE</source>
       <translation>Mostrar el progreso de transferencia en KDE</translation>
     </message>
     <message>
-      <location filename="../native/window.cpp" line="177" />
+      <location filename="../native/window.cpp" line="162" />
       <source>Shows the KDE progress message, including when Gad is hidden.
 Disabling it hides the message without pausing or canceling transfers.</source>
       <translation>Muestra el progreso de KDE, incluso cuando Gad está oculto.
@@ -2812,32 +2810,32 @@ Desactivarlo oculta el mensaje sin pausar ni cancelar las transferencias.</trans
       <translation>Elegir la carpeta de destino.</translation>
     </message>
     <message>
-      <location filename="../native/window.cpp" line="73" />
+      <location filename="../native/window.cpp" line="74" />
       <source>Add files copied or cut to the clipboard, using the current destination.</source>
       <translation>Añadir los archivos copiados o cortados al portapapeles al destino actual.</translation>
     </message>
     <message>
-      <location filename="../native/window.cpp" line="81" />
+      <location filename="../native/window.cpp" line="82" />
       <source>Configure transfer options, shortcuts, speed limits and completion actions.</source>
       <translation>Configurar transferencias, atajos, límites de velocidad y acciones al finalizar.</translation>
     </message>
     <message>
-      <location filename="../native/window.cpp" line="456" />
+      <location filename="../native/window.cpp" line="443" />
       <source>Show the version, license and documentation.</source>
       <translation>Mostrar la versión, la licencia y la documentación.</translation>
     </message>
     <message>
-      <location filename="../native/window.cpp" line="459" />
+      <location filename="../native/window.cpp" line="446" />
       <source>View transfer errors, retry failed files or export the report.</source>
       <translation>Ver errores, reintentar archivos fallidos o exportar el informe.</translation>
     </message>
     <message>
-      <location filename="../native/window.cpp" line="500" />
+      <location filename="../native/window.cpp" line="489" />
       <source>Explain transfer progress and waiting times.</source>
       <translation>Explicar el progreso y las esperas de las transferencias.</translation>
     </message>
     <message>
-      <location filename="../native/window.cpp" line="421" />
+      <location filename="../native/window.cpp" line="406" />
       <source>Select the file awaiting conflict resolution in the list.</source>
       <translation>Seleccionar en la lista el archivo con un conflicto pendiente.</translation>
     </message>
@@ -2872,8 +2870,8 @@ Desactivarlo oculta el mensaje sin pausar ni cancelar las transferencias.</trans
       <translation>Elegir una acción tras finalizar correctamente todas las transferencias, con una cuenta atrás cancelable.</translation>
     </message>
     <message>
-      <location filename="../native/window.cpp" line="498" />
-      <location filename="../native/window.cpp" line="88" />
+      <location filename="../native/window.cpp" line="487" />
+      <location filename="../native/window.cpp" line="89" />
       <source>Exclusions</source>
       <translation>Exclusiones</translation>
     </message>
@@ -2881,6 +2879,16 @@ Desactivarlo oculta el mensaje sin pausar ni cancelar las transferencias.</trans
       <location filename="../native/completion_plan.h" line="10" />
       <source>Clear the list</source>
       <translation>Limpiar la lista</translation>
+    </message>
+    <message>
+      <location filename="../native/window_errors.cpp" line="90" />
+      <source>“%1” already exists. Replace it?</source>
+      <translation>«%1» ya existe. ¿Desea reemplazarlo?</translation>
+    </message>
+    <message>
+      <location filename="../native/transfer_diagnostics.h" line="67" />
+      <source>Scanning has been running for %1. If the source no longer responds, cancel this batch so the next ones can start.</source>
+      <translation>El análisis lleva %1 en curso. Si el origen ya no responde, cancele este lote para que puedan empezar los siguientes.</translation>
     </message>
   </context>
   <context>
@@ -3440,6 +3448,618 @@ Desactivarlo oculta el mensaje sin pausar ni cancelar las transferencias.</trans
     <message>
       <source>Invalid pause value: expected true or false</source>
       <translation>Valor de pausa no válido: se esperaba true o false.</translation>
+    </message>
+    <message>
+      <source>Unknown command</source>
+      <translation>Orden desconocida</translation>
+    </message>
+    <message>
+      <source>Missing option</source>
+      <translation>Falta la opción</translation>
+    </message>
+    <message>
+      <source>Invalid transfer type</source>
+      <translation>Tipo de transferencia no válido</translation>
+    </message>
+    <message>
+      <source>Missing or empty destination</source>
+      <translation>Destino ausente o vacío</translation>
+    </message>
+    <message>
+      <source>Missing sources</source>
+      <translation>Faltan los orígenes</translation>
+    </message>
+    <message>
+      <source>Invalid or empty source</source>
+      <translation>Origen no válido o vacío</translation>
+    </message>
+    <message>
+      <source>Invalid source origins</source>
+      <translation>Procedencia de los orígenes no válida</translation>
+    </message>
+    <message>
+      <source>Invalid source origin</source>
+      <translation>Procedencia del origen no válida</translation>
+    </message>
+    <message>
+      <source>Invalid destination origin</source>
+      <translation>Procedencia del destino no válida</translation>
+    </message>
+    <message>
+      <source>Invalid source</source>
+      <translation>Origen no válido</translation>
+    </message>
+    <message>
+      <source>Invalid identifier</source>
+      <translation>Identificador no válido</translation>
+    </message>
+    <message>
+      <source>Missing identifier</source>
+      <translation>Falta el identificador</translation>
+    </message>
+    <message>
+      <source>Missing identifiers</source>
+      <translation>Faltan los identificadores</translation>
+    </message>
+    <message>
+      <source>Missing choice</source>
+      <translation>Falta la elección</translation>
+    </message>
+    <message>
+      <source>Invalid choice</source>
+      <translation>Elección no válida</translation>
+    </message>
+    <message>
+      <source>Invalid conflict index</source>
+      <translation>Índice de conflicto no válido</translation>
+    </message>
+    <message>
+      <source>File name is not UTF-8: this version does not support it</source>
+      <translation>El nombre del archivo no es UTF-8: esta versión no lo admite</translation>
+    </message>
+    <message>
+      <source>Unsupported special file: %1</source>
+      <translation>Archivo especial no admitido: %1</translation>
+    </message>
+    <message>
+      <source>Source folder kept: %1</source>
+      <translation>Carpeta de origen conservada: %1</translation>
+    </message>
+    <message>
+      <source>Source folder %1: %2</source>
+      <translation>Carpeta de origen %1: %2</translation>
+    </message>
+    <message>
+      <source>Parent folder missing</source>
+      <translation>Falta la carpeta superior</translation>
+    </message>
+    <message>
+      <source>Destination has no parent folder</source>
+      <translation>El destino no tiene carpeta superior</translation>
+    </message>
+    <message>
+      <source>The source is no longer a regular file</source>
+      <translation>El origen ya no es un archivo normal</translation>
+    </message>
+    <message>
+      <source>MD5 mismatch: source %1, destination %2. The original and the existing destination were kept</source>
+      <translation>MD5 distinto: origen %1, destino %2. Se conservaron el original y el destino existente</translation>
+    </message>
+    <message>
+      <source>A folder cannot be replaced with a file</source>
+      <translation>No se puede reemplazar una carpeta por un archivo</translation>
+    </message>
+    <message>
+      <source>Publishing the copy failed (destination kept): %1</source>
+      <translation>Error al publicar la copia (destino conservado): %1</translation>
+    </message>
+    <message>
+      <source>Copy created; the original was kept because the destination folder could not be synchronized: %1</source>
+      <translation>Copia creada; se conservó el original porque no se pudo sincronizar la carpeta de destino: %1</translation>
+    </message>
+    <message>
+      <source>Copy created; the original could not be checked: %1</source>
+      <translation>Copia creada; no se pudo comprobar el original: %1</translation>
+    </message>
+    <message>
+      <source>Copy created; the original could not be deleted: %1</source>
+      <translation>Copia creada; no se pudo eliminar el original: %1</translation>
+    </message>
+    <message>
+      <source>Could not find an available name for the copy: %1</source>
+      <translation>No se pudo encontrar un nombre libre para la copia: %1</translation>
+    </message>
+    <message>
+      <source>MD5 reading: %1</source>
+      <translation>Lectura MD5: %1</translation>
+    </message>
+    <message>
+      <source>Unsafe destination folder: %1</source>
+      <translation>Carpeta de destino no segura: %1</translation>
+    </message>
+    <message>
+      <source>Destination: %1</source>
+      <translation>Destino: %1</translation>
+    </message>
+    <message>
+      <source>Invalid row</source>
+      <translation>Fila no válida</translation>
+    </message>
+    <message>
+      <source>Row not found</source>
+      <translation>Fila no encontrada</translation>
+    </message>
+    <message>
+      <source>Missing row</source>
+      <translation>Falta la fila</translation>
+    </message>
+    <message>
+      <source>Source not found for retry: %1</source>
+      <translation>No se encuentra el origen para reintentar: %1</translation>
+    </message>
+    <message>
+      <source>Cannot retry %1: %2</source>
+      <translation>No se puede reintentar %1: %2</translation>
+    </message>
+    <message>
+      <source>The source type changed for %1. Add this source again as a new operation</source>
+      <translation>El tipo de origen cambió para %1. Añada de nuevo este origen como una operación nueva</translation>
+    </message>
+    <message>
+      <source>Missing parent</source>
+      <translation>Falta el elemento superior</translation>
+    </message>
+    <message>
+      <source>Source parent missing</source>
+      <translation>Falta la carpeta superior del origen</translation>
+    </message>
+    <message>
+      <source>Move by renaming failed; source kept: %1</source>
+      <translation>Error al mover mediante cambio de nombre; origen conservado: %1</translation>
+    </message>
+    <message>
+      <source>Folder rename failed; source kept: %1</source>
+      <translation>Error al cambiar el nombre de la carpeta; origen conservado: %1</translation>
+    </message>
+    <message>
+      <source>Moving the folder back failed; result kept: %1</source>
+      <translation>Error al devolver la carpeta; resultado conservado: %1</translation>
+    </message>
+    <message>
+      <source>Moving back failed; result kept: %1</source>
+      <translation>Error al devolver el elemento; resultado conservado: %1</translation>
+    </message>
+    <message>
+      <source>Resume not started: %1</source>
+      <translation>Reanudación no iniciada: %1</translation>
+    </message>
+    <message>
+      <source>Journal lock unavailable</source>
+      <translation>Bloqueo del registro no disponible</translation>
+    </message>
+    <message>
+      <source>Restoration interrupted: %1</source>
+      <translation>Restauración interrumpida: %1</translation>
+    </message>
+    <message>
+      <source>Cleanup incomplete: %1</source>
+      <translation>Limpieza incompleta: %1</translation>
+    </message>
+    <message>
+      <source>Gad journal: %1</source>
+      <translation>Registro de Gad: %1</translation>
+    </message>
+    <message>
+      <source>the journal is not a regular file</source>
+      <translation>el registro no es un archivo normal</translation>
+    </message>
+    <message>
+      <source>snapshot missing, incremental journal kept</source>
+      <translation>falta la instantánea, registro incremental conservado</translation>
+    </message>
+    <message>
+      <source>duplicate batch identifier</source>
+      <translation>identificador de lote repetido</translation>
+    </message>
+    <message>
+      <source>damaged incremental record</source>
+      <translation>entrada incremental dañada</translation>
+    </message>
+    <message>
+      <source>incorrect journal checksum</source>
+      <translation>suma de comprobación del registro incorrecta</translation>
+    </message>
+    <message>
+      <source>sequence exhausted</source>
+      <translation>secuencia agotada</translation>
+    </message>
+    <message>
+      <source>gap in the journal sequence</source>
+      <translation>secuencia del registro discontinua</translation>
+    </message>
+    <message>
+      <source>invalid journal settings</source>
+      <translation>ajustes del registro no válidos</translation>
+    </message>
+    <message>
+      <source>invalid batch order</source>
+      <translation>orden de lotes no válido</translation>
+    </message>
+    <message>
+      <source>unknown or inconsistent journal format</source>
+      <translation>formato del registro desconocido o incoherente</translation>
+    </message>
+    <message>
+      <source>batch out of order or duplicated</source>
+      <translation>lote fuera de orden o repetido</translation>
+    </message>
+    <message>
+      <source>delta out of order or duplicated</source>
+      <translation>delta fuera de orden o repetido</translation>
+    </message>
+    <message>
+      <source>delta base missing</source>
+      <translation>falta la base del delta</translation>
+    </message>
+    <message>
+      <source>incorrect delta base</source>
+      <translation>base del delta incorrecta</translation>
+    </message>
+    <message>
+      <source>invalid delta bounds</source>
+      <translation>límites del delta no válidos</translation>
+    </message>
+    <message>
+      <source>incorrect delta result</source>
+      <translation>resultado del delta incorrecto</translation>
+    </message>
+    <message>
+      <source>rows out of order or duplicated</source>
+      <translation>filas fuera de orden o repetidas</translation>
+    </message>
+    <message>
+      <source>row base missing</source>
+      <translation>falta la base de las filas</translation>
+    </message>
+    <message>
+      <source>row outside the batch</source>
+      <translation>fila fuera del lote</translation>
+    </message>
+    <message>
+      <source>batch missing from the journal</source>
+      <translation>falta un lote en el registro</translation>
+    </message>
+    <message>
+      <source>inconsistent batch identity</source>
+      <translation>identidad de lote incoherente</translation>
+    </message>
+    <message>
+      <source>incremental journal modified outside Gad</source>
+      <translation>registro incremental modificado fuera de Gad</translation>
+    </message>
+    <message>
+      <source>previous write uncertain, restart required</source>
+      <translation>escritura anterior incierta, es necesario reiniciar</translation>
+    </message>
+    <message>
+      <source>the snapshot is not a regular file</source>
+      <translation>la instantánea no es un archivo normal</translation>
+    </message>
+    <message>
+      <source>snapshot modified outside Gad</source>
+      <translation>instantánea modificada fuera de Gad</translation>
+    </message>
+    <message>
+      <source>journal header missing</source>
+      <translation>falta la cabecera del registro</translation>
+    </message>
+    <message>
+      <source>folder missing</source>
+      <translation>falta la carpeta</translation>
+    </message>
+    <message>
+      <source>Owner differs: UID %1 → %2</source>
+      <translation>Propietario distinto: UID %1 → %2</translation>
+    </message>
+    <message>
+      <source>Group differs: GID %1 → %2</source>
+      <translation>Grupo distinto: GID %1 → %2</translation>
+    </message>
+    <message>
+      <source>Permissions differ: %1 → %2</source>
+      <translation>Permisos distintos: %1 → %2</translation>
+    </message>
+    <message>
+      <source>Source properties: %1</source>
+      <translation>Propiedades del origen: %1</translation>
+    </message>
+    <message>
+      <source>Destination properties: %1</source>
+      <translation>Propiedades del destino: %1</translation>
+    </message>
+    <message>
+      <source>Source ACLs/attributes could not be checked: %1</source>
+      <translation>No se pudieron comprobar las ACL o los atributos del origen: %1</translation>
+    </message>
+    <message>
+      <source>Destination ACLs/attributes could not be checked: %1</source>
+      <translation>No se pudieron comprobar las ACL o los atributos del destino: %1</translation>
+    </message>
+    <message>
+      <source>Batch not found; refresh the list</source>
+      <translation>Lote no encontrado; actualice la lista</translation>
+    </message>
+    <message>
+      <source>Missing requests</source>
+      <translation>Faltan las solicitudes</translation>
+    </message>
+    <message>
+      <source>Request not found</source>
+      <translation>Solicitud no encontrada</translation>
+    </message>
+    <message>
+      <source>Waiting for reconnection: %1</source>
+      <translation>Esperando la reconexión: %1</translation>
+    </message>
+    <message>
+      <source>Reconnection: %1</source>
+      <translation>Reconexión: %1</translation>
+    </message>
+    <message>
+      <source>The expected volume is not available yet</source>
+      <translation>El volumen esperado aún no está disponible</translation>
+    </message>
+    <message>
+      <source>Resume journal missing</source>
+      <translation>Falta el registro de reanudación</translation>
+    </message>
+    <message>
+      <source>Resume point missing</source>
+      <translation>Falta el punto de reanudación</translation>
+    </message>
+    <message>
+      <source>Partial file missing</source>
+      <translation>Falta el archivo parcial</translation>
+    </message>
+    <message>
+      <source>Invalid resume fingerprint</source>
+      <translation>Huella de reanudación no válida</translation>
+    </message>
+    <message>
+      <source>Saving the resume point: %1</source>
+      <translation>Al guardar el punto de reanudación: %1</translation>
+    </message>
+    <message>
+      <source>Partial file unavailable: %1</source>
+      <translation>Archivo parcial no disponible: %1</translation>
+    </message>
+    <message>
+      <source>Resume source unavailable: %1</source>
+      <translation>Origen de reanudación no disponible: %1</translation>
+    </message>
+    <message>
+      <source>This batch has no compatible resume journal</source>
+      <translation>Este lote no contiene un registro de reanudación compatible</translation>
+    </message>
+    <message>
+      <source>The target row no longer exists</source>
+      <translation>La fila de destino ya no existe</translation>
+    </message>
+    <message>
+      <source>Destination has no parent</source>
+      <translation>El destino no tiene elemento superior</translation>
+    </message>
+    <message>
+      <source>A parent of the destination is not a folder</source>
+      <translation>Un elemento superior del destino no es una carpeta</translation>
+    </message>
+    <message>
+      <source>No accessible parent of the destination</source>
+      <translation>No hay ninguna carpeta superior del destino accesible</translation>
+    </message>
+    <message>
+      <source>Free space could not be checked for %1: %2. The transfer continues without a complete estimate.</source>
+      <translation>No se pudo comprobar el espacio para %1: %2. La transferencia continúa sin una estimación completa.</translation>
+    </message>
+    <message>
+      <source>Incomplete queue estimate for %1: %2</source>
+      <translation>Estimación incompleta de la cola para %1: %2</translation>
+    </message>
+    <message>
+      <source>Not enough space on %1: the queue needs %2 bytes, %3 bytes are available. Replaced files are kept for restoration. Free some space, then retry the batch.</source>
+      <translation>Espacio insuficiente en %1: la cola necesita %2 bytes y hay %3 bytes disponibles. Los archivos reemplazados se conservan para poder restaurarlos. Libere espacio y reintente el lote.</translation>
+    </message>
+    <message>
+      <source>%1 other destinations could not be checked</source>
+      <translation>No se pudieron comprobar otros %1 destinos</translation>
+    </message>
+    <message>
+      <source>Batch not found</source>
+      <translation>Lote no encontrado</translation>
+    </message>
+    <message>
+      <source>Folder moved or replaced, kept: %1</source>
+      <translation>Carpeta movida o reemplazada, conservada: %1</translation>
+    </message>
+    <message>
+      <source>The original volume is not available at %1. Mount it again before restoring</source>
+      <translation>El volumen original no está disponible en %1. Móntelo de nuevo antes de restaurar</translation>
+    </message>
+    <message>
+      <source>Transfer volume not found</source>
+      <translation>Volumen de la transferencia no encontrado</translation>
+    </message>
+    <message>
+      <source>Item modified or replaced, kept: %1</source>
+      <translation>Elemento modificado o reemplazado, conservado: %1</translation>
+    </message>
+    <message>
+      <source>Fast-move result modified, or rename interrupted before the journal was saved; kept: %1</source>
+      <translation>Resultado rápido modificado o cambio de nombre interrumpido antes de guardar el registro; conservado: %1</translation>
+    </message>
+    <message>
+      <source>Contents modified, kept: %1</source>
+      <translation>Contenido modificado, conservado: %1</translation>
+    </message>
+    <message>
+      <source>Destination modified since the transfer, kept: %1</source>
+      <translation>Destino modificado desde la transferencia, conservado: %1</translation>
+    </message>
+    <message>
+      <source>Incomplete replacement journal</source>
+      <translation>Registro de reemplazo incompleto</translation>
+    </message>
+    <message>
+      <source>Backup of the replaced file is missing; destination kept: %1</source>
+      <translation>Falta la copia de seguridad del archivo reemplazado; destino conservado: %1</translation>
+    </message>
+    <message>
+      <source>Source folder recreated by another action: %1</source>
+      <translation>Carpeta de origen recreada por otra acción: %1</translation>
+    </message>
+    <message>
+      <source>The source was recreated or modified, kept: %1</source>
+      <translation>El origen se recreó o modificó, conservado: %1</translation>
+    </message>
+    <message>
+      <source>The copy to move back to its source is missing: %1</source>
+      <translation>Falta la copia que debe volver a su origen: %1</translation>
+    </message>
+    <message>
+      <source>Existing source kept: %1</source>
+      <translation>Origen existente conservado: %1</translation>
+    </message>
+    <message>
+      <source>Original not restored: %1</source>
+      <translation>Original no restaurado: %1</translation>
+    </message>
+    <message>
+      <source>Backup has no fingerprint</source>
+      <translation>Copia de seguridad sin huella</translation>
+    </message>
+    <message>
+      <source>Backup kept; restoration failed: %1</source>
+      <translation>Copia de seguridad conservada; error al restaurar: %1</translation>
+    </message>
+    <message>
+      <source>Folder kept (it may contain new files): %1</source>
+      <translation>Carpeta conservada (puede contener archivos nuevos): %1</translation>
+    </message>
+    <message>
+      <source>The previous file could not be put back, backup kept: %1</source>
+      <translation>No se pudo reponer el archivo anterior; copia de seguridad conservada: %1</translation>
+    </message>
+    <message>
+      <source>The source and the destination are identical</source>
+      <translation>El origen y el destino son idénticos</translation>
+    </message>
+    <message>
+      <source>Source folder missing</source>
+      <translation>Falta la carpeta de origen</translation>
+    </message>
+    <message>
+      <source>Unsafe source parent</source>
+      <translation>Carpeta superior del origen no segura</translation>
+    </message>
+    <message>
+      <source>Incomplete tree metadata</source>
+      <translation>Metadatos del árbol incompletos</translation>
+    </message>
+    <message>
+      <source>Invalid destination filename</source>
+      <translation>Nombre del archivo de destino no válido</translation>
+    </message>
+    <message>
+      <source>Invalid preparation option</source>
+      <translation>Opción de preparación no válida</translation>
+    </message>
+    <message>
+      <source>Invalid prepared transfer identifier</source>
+      <translation>Identificador de transferencia preparada no válido</translation>
+    </message>
+    <message>
+      <source>Prepared transfer no longer exists</source>
+      <translation>La transferencia preparada ya no existe</translation>
+    </message>
+    <message>
+      <source>No prepared transfers selected</source>
+      <translation>No hay transferencias preparadas seleccionadas</translation>
+    </message>
+    <message>
+      <source>Wait for file preparation to finish before starting</source>
+      <translation>Espere a que termine la preparación de los archivos antes de iniciar</translation>
+    </message>
+    <message>
+      <source>File preparation was interrupted. Add the sources again.</source>
+      <translation>La preparación de los archivos se interrumpió. Añada de nuevo los orígenes.</translation>
+    </message>
+    <message>
+      <source>Invalid simulation destination</source>
+      <translation>Destino de simulación no válido</translation>
+    </message>
+    <message>
+      <source>Invalid simulation identifier</source>
+      <translation>Identificador de simulación no válido</translation>
+    </message>
+    <message>
+      <source>Simulation identifier exhausted</source>
+      <translation>Identificadores de simulación agotados</translation>
+    </message>
+    <message>
+      <source>Simulation canceled</source>
+      <translation>Simulación cancelada</translation>
+    </message>
+    <message>
+      <source>Simulation contains too many items (maximum 200000)</source>
+      <translation>La simulación contiene demasiados elementos (máximo 200000)</translation>
+    </message>
+    <message>
+      <source>Too many simulations are running</source>
+      <translation>Hay demasiadas simulaciones en curso</translation>
+    </message>
+    <message>
+      <source>Invalid transfer mode</source>
+      <translation>Modo de transferencia no válido</translation>
+    </message>
+    <message>
+      <source>Missing destination</source>
+      <translation>Falta el destino</translation>
+    </message>
+    <message>
+      <source>Cannot publish a nonempty folder without atomic no-replace rename</source>
+      <translation>No se puede publicar una carpeta no vacía sin cambio de nombre atómico sin reemplazo</translation>
+    </message>
+    <message>
+      <source>Unsupported publication source</source>
+      <translation>Origen de publicación no admitido</translation>
+    </message>
+    <message>
+      <source>Publication source changed; files kept</source>
+      <translation>El origen de publicación cambió; archivos conservados</translation>
+    </message>
+    <message>
+      <source>Publication changed while saving its journal; files kept</source>
+      <translation>La publicación cambió al guardar su registro; archivos conservados</translation>
+    </message>
+    <message>
+      <source>Invalid exclusion rules: %1</source>
+      <translation>Reglas de exclusión no válidas: %1</translation>
+    </message>
+    <message>
+      <source>%1: missing at destination</source>
+      <translation>%1: falta en el destino</translation>
+    </message>
+    <message>
+      <source>%1: additional at destination</source>
+      <translation>%1: adicional en el destino</translation>
+    </message>
+    <message>
+      <source>%1: different</source>
+      <translation>%1: distinto</translation>
+    </message>
+    <message>
+      <source>Extended attribute “%1”</source>
+      <translation>Atributo extendido «%1»</translation>
     </message>
   </context>
 </TS>

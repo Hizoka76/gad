@@ -5,6 +5,17 @@
 use super::*;
 use std::collections::HashSet;
 
+/// Un lot déjà arrêté ne traitera plus ses lignes restées en attente : les annuler réellement.
+fn stop_leftovers(job: &mut Job) {
+    if !terminal(&job.state) || job.undo_requested {
+        return;
+    }
+    for entry in &mut job.entries {
+        if !terminal(&entry.state) && entry.state != TransferState::Skipped {
+            entry.state = TransferState::Cancelled;
+        }
+    }
+}
 impl Engine {
     /// Arrête les copies en cours et à venir sans supprimer les résultats terminés.
     /// Une restauration déjà commencée finit son étape transactionnelle.
@@ -24,6 +35,7 @@ impl Engine {
                     }
                 }
                 // A started rollback is transactional and must finish its current restoration.
+                stop_leftovers(job);
                 if !terminal(&job.state) && job.state != TransferState::Undoing {
                     job.cancel = true;
                     job.resume_pending = false;
@@ -53,7 +65,7 @@ impl Engine {
             .as_array()
             .ok_or("Missing operation selection")?
             .iter()
-            .map(|id| id.as_u64().ok_or("Identifiant invalide"))
+            .map(|id| id.as_u64().ok_or("Invalid identifier"))
             .collect::<Result<_, _>>()?;
         let entries: Vec<(u64, usize)> = v["entries"]
             .as_array()
@@ -62,8 +74,8 @@ impl Engine {
             .map(|e| {
                 Ok((
                     e["job"].as_u64().ok_or("Missing operation")?,
-                    usize::try_from(e["index"].as_u64().ok_or("Ligne manquante")?)
-                        .map_err(|_| "Ligne invalide")?,
+                    usize::try_from(e["index"].as_u64().ok_or("Missing row")?)
+                        .map_err(|_| "Invalid row")?,
                 ))
             })
             .collect::<Result<_, &str>>()?;
@@ -113,8 +125,16 @@ impl Engine {
                 }
             }
             for job in &mut state.jobs {
+                if !selected.contains(&job.id) {
+                    continue;
+                }
+                // Aucun travailleur ne tient ce lot : l’ordonnanceur réévalue ce qui reste après la commande.
+                if job.state == TransferState::Conflict {
+                    job.state = TransferState::Waiting;
+                }
                 if jobs.contains(&job.id) {
                     if cancel_only {
+                        stop_leftovers(job);
                         // Une interruption récupérable reste annulable bien que son état soit terminal.
                         if job.resume_pending && job.state == TransferState::Error {
                             job.resume_pending = false;
@@ -187,7 +207,11 @@ impl Engine {
                         }
                         if !terminal(&entry.state) && entry.state != TransferState::Skipped {
                             entry.cancel = true;
-                            if entry.state == TransferState::Waiting {
+                            if matches!(
+                                entry.state,
+                                TransferState::Waiting | TransferState::Conflict
+                            ) || (stopped && entry.state == TransferState::DeviceWaiting)
+                            {
                                 entry.state = TransferState::Cancelled;
                             }
                         }
@@ -204,7 +228,10 @@ impl Engine {
                             // Masquer la ligne ne supprime pas le fichier source ni un résultat déjà publié.
                             entry.hidden = true;
                         }
-                    } else if entry.state == TransferState::Waiting {
+                    } else if matches!(
+                        entry.state,
+                        TransferState::Waiting | TransferState::Conflict
+                    ) {
                         entry.cancel = true;
                         entry.hidden = true;
                         entry.state = TransferState::Cancelled;
@@ -253,10 +280,16 @@ impl Engine {
                     job.cancel = true;
                     job.resume_pending = false;
                     job.state = TransferState::Cancelled;
+                    // Un arrêt brutal avant le retrait ne doit pas laisser des lignes « en attente ».
+                    for entry in &mut job.entries {
+                        if !terminal(&entry.state) && entry.state != TransferState::Skipped {
+                            entry.state = TransferState::Cancelled;
+                        }
+                    }
                 }
             }
         }
-        self.discard_jobs(Some(&remove))?;
+        self.discard_or_defer(Some(&remove))?;
         self.save()?;
         self.shared.wake.notify_all();
         Ok(json!({"ok":true}))
@@ -286,7 +319,7 @@ impl Engine {
             for id in ids {
                 self.update(id, |j| {
                     j.state = TransferState::Error;
-                    j.error = format!("Nettoyage incomplet : {error}");
+                    j.error = format!("Cleanup incomplete: {error}");
                 });
             }
             return Err(error);

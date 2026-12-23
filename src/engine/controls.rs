@@ -25,7 +25,7 @@ pub(super) fn selection(
     let mut result = HashMap::new();
     let mut directories: HashMap<u64, HashSet<usize>> = HashMap::new();
     for id in value["jobs"].as_array().ok_or("Missing selection")? {
-        let id = id.as_u64().ok_or("Identifiant invalide")?;
+        let id = id.as_u64().ok_or("Invalid identifier")?;
         let job = state
             .jobs
             .get(state.job_position(id).ok_or("Operation not found")?)
@@ -39,12 +39,12 @@ pub(super) fn selection(
         let index = row["index"]
             .as_u64()
             .and_then(|i| usize::try_from(i).ok())
-            .ok_or("Ligne invalide")?;
+            .ok_or("Invalid row")?;
         let job = state
             .jobs
             .get(state.job_position(id).ok_or("Operation not found")?)
             .ok_or("Operation not found")?;
-        let entry = job.entries.get(index).ok_or("Ligne introuvable")?;
+        let entry = job.entries.get(index).ok_or("Row not found")?;
         let selected = &mut result
             .entry(id)
             .or_insert_with(|| (false, HashSet::new()))
@@ -102,6 +102,49 @@ pub(super) fn expand_directories(job: &Job, roots: &HashSet<usize>, selected: &m
             })
             .then_some(index)
     }));
+}
+/// Dossiers du lot contenant les lignes choisies, sans recopier leurs chemins ni comparer chaque paire.
+fn parents(job: &Job, rows: &HashSet<usize>) -> HashSet<usize> {
+    let mut directories: HashMap<&Path, Vec<usize>> = HashMap::new();
+    for (index, entry) in job.entries.iter().enumerate() {
+        if entry.kind == "directory" {
+            directories.entry(&entry.source).or_default().push(index);
+        }
+    }
+    let mut result = HashSet::new();
+    for index in rows {
+        let entry = &job.entries[*index];
+        for source in entry.source.ancestors().skip(1) {
+            for parent in directories.get(source).into_iter().flatten() {
+                if entry
+                    .destination
+                    .starts_with(&job.entries[*parent].destination)
+                {
+                    result.insert(*parent);
+                }
+            }
+        }
+    }
+    result
+}
+/// La source d’une ligne à relancer doit exister, garder son type et rester hors de sa destination.
+fn retry_source(entry: &Entry) -> Result<fs::Metadata, String> {
+    let meta = fs::symlink_metadata(&entry.source)
+        .map_err(|e| format!("Cannot retry {}: {e}", entry.source.display()))?;
+    if fast_move::invalid_alias(&entry.source, &entry.destination, meta.is_dir()) {
+        return Err(
+            "Retry refused: source and destination are identical or nested through their mounts"
+                .into(),
+        );
+    }
+    // Les indices et descendants décrivent l’ancien type ; refuser une reprise ambiguë plutôt que les réutiliser.
+    if source_kind(&meta) != Some(entry.kind.as_str()) {
+        return Err(format!(
+            "The source type changed for {}. Add this source again as a new operation",
+            entry.source.display()
+        ));
+    }
+    Ok(meta)
 }
 impl Engine {
     /// Demande la restauration des lots journalisés, terminés ou non.
@@ -196,6 +239,8 @@ impl Engine {
             }
             // La même requête traite la sélection de lots et de fichiers, après validation de tous les indices.
             let paused = if retry { true } else { pause_value(value)? };
+            // La file reste en pause : seules les lignes choisies avancent.
+            let isolated = state.paused && (retry || !paused);
             for job in &mut state.jobs {
                 let Some((whole, indices)) = selected.get(&job.id) else {
                     continue;
@@ -208,6 +253,10 @@ impl Engine {
                         .collect::<Vec<_>>();
                     if indices.is_empty() && !(*whole && job.state == TransferState::Cancelled) {
                         continue;
+                    }
+                    job.resumed = isolated && *whole;
+                    for index in &indices {
+                        job.entries[*index].resumed = isolated;
                     }
                     job.undo_entries = Some(
                         indices
@@ -229,20 +278,71 @@ impl Engine {
                     } else if !paused {
                         job.paused = false;
                     }
-                    for index in indices {
-                        if !terminal(&job.entries[*index].state) {
-                            job.entries[*index].paused = paused;
+                    // Suspendre une ligne d’un lot repris laisse ses voisines avancer.
+                    if *whole {
+                        job.resumed = isolated;
+                    }
+                    let mut rows = indices.clone();
+                    if !paused {
+                        // Un fichier ne peut avancer sans le dossier qui doit le recevoir.
+                        rows.extend(parents(job, indices));
+                    }
+                    for index in rows {
+                        if !terminal(&job.entries[index].state) {
+                            job.entries[index].paused = paused;
+                            job.entries[index].resumed = isolated;
                         }
                     }
                 }
-            }
-            if retry || !paused {
-                state.paused = false;
             }
         }
         self.save()?;
         self.shared.wake.notify_all();
         Ok(json!({"ok":true}))
+    }
+    /// Relit les éléments que l’analyse n’avait pas pu ouvrir. Un succès remplace la ligne à son
+    /// indice stable et ajoute son contenu ; un nouvel échec garde la ligne en erreur.
+    fn rescan(&self, job: &mut Job, selected: &mut HashSet<usize>) -> Result<(), String> {
+        let mut indices = selected
+            .iter()
+            .copied()
+            .filter(|index| job.entries[*index].kind == UNSCANNED)
+            .collect::<Vec<_>>();
+        indices.sort_unstable();
+        for index in indices {
+            selected.remove(&index);
+            let old = job.entries[index].clone();
+            let mut found = Vec::new();
+            if old.error != NAME_NOT_UTF8 {
+                let scanned = self.scan_selected(
+                    job.id,
+                    &old.source,
+                    &old.destination,
+                    &mut found,
+                    &job.exclusions,
+                );
+                if let Err(error) = scanned {
+                    self.checkpoint(job.id)?;
+                    found = vec![Entry::unscanned(&old.source, &old.destination, error)];
+                }
+            }
+            let mut found = found.into_iter();
+            let entry = &mut job.entries[index];
+            match found.next() {
+                Some(first) => *entry = first,
+                // La restauration préparatoire a pu le marquer remis en état.
+                None => entry.state = TransferState::Error,
+            }
+            entry.resumed = old.resumed;
+            if entry.kind != UNSCANNED {
+                selected.insert(index);
+            }
+            job.entries.extend(found.map(|mut entry| {
+                entry.resumed = old.resumed;
+                entry
+            }));
+        }
+        Ok(())
     }
     /// Après restauration, remet les lignes annulées en attente et complète une analyse
     /// interrompue si le lot entier est réactivé. Préserve les journaux des voisins
@@ -256,7 +356,18 @@ impl Engine {
             .collect();
         // A full cancellation may have interrupted the scan. Discover remaining
         // sources again without replacing the journal of already completed files.
-        self.update(job.id, |j| j.cancel = false);
+        // Les demandes d’arrêt et de pause déjà présentes concernent l’essai restauré. Celles
+        // reçues à partir d’ici concernent la relance et doivent survivre à sa préparation.
+        let mut controls = Vec::new();
+        self.update(job.id, |j| {
+            j.cancel = false;
+            j.paused = false;
+            controls = j
+                .entries
+                .iter()
+                .map(|e| (e.cancel, e.paused, e.hidden, e.resumed))
+                .collect::<Vec<_>>();
+        });
         if job.retry_all {
             let mut scanned = Vec::new();
             for source in &job.sources {
@@ -265,7 +376,7 @@ impl Engine {
                         job.id,
                         source,
                         &job.destination
-                            .join(source.file_name().ok_or("Source invalide")?),
+                            .join(source.file_name().ok_or("Invalid source")?),
                         &mut scanned,
                     )?,
                     Err(_)
@@ -273,10 +384,17 @@ impl Engine {
                             entry.source == *source && entry.state == TransferState::Done
                         }) => {}
                     Err(_) => {
-                        return Err(format!(
-                            "Source introuvable pour la réactivation : {}",
-                            source.display()
-                        ))
+                        self.check_connection(job.id)?;
+                        // Déjà connue, sa ligne portera l’erreur ; sinon, la créer pour la signaler.
+                        if !job.entries.iter().any(|entry| entry.source == *source) {
+                            let name = source.file_name().ok_or("Invalid source")?;
+                            let error = format!("Source not found for retry: {}", source.display());
+                            scanned.push(Entry::unscanned(
+                                source,
+                                &job.destination.join(name),
+                                error,
+                            ));
+                        }
                     }
                 }
             }
@@ -299,32 +417,8 @@ impl Engine {
                     .filter_map(|(entry, keep)| keep.then_some(entry)),
             );
         }
-        // Indexer les parents des lignes choisies sans recopier leurs chemins ni comparer chaque paire.
-        let ancestors = {
-            let mut directories: HashMap<&Path, Vec<usize>> = HashMap::new();
-            for (index, entry) in job.entries.iter().enumerate() {
-                if entry.kind == "directory" {
-                    directories.entry(&entry.source).or_default().push(index);
-                }
-            }
-            let mut ancestors = HashSet::new();
-            for index in &selected {
-                let entry = &job.entries[*index];
-                for source in entry.source.ancestors() {
-                    if let Some(parents) = directories.get(source) {
-                        for parent in parents {
-                            if entry
-                                .destination
-                                .starts_with(&job.entries[*parent].destination)
-                            {
-                                ancestors.insert(*parent);
-                            }
-                        }
-                    }
-                }
-            }
-            ancestors
-        };
+        self.rescan(job, &mut selected)?;
+        let ancestors = parents(job, &selected);
         for index in ancestors {
             let entry = &job.entries[index];
             if (entry.state == TransferState::Error && entry.error.is_empty())
@@ -334,25 +428,27 @@ impl Engine {
                 selected.insert(index);
             }
         }
+        // Les dossiers recréés pour une ligne reprise seule avancent avec elle.
+        let isolated = selected.iter().any(|index| job.entries[*index].resumed);
         for (index, entry) in job.entries.iter_mut().enumerate() {
             if !selected.contains(&index) {
                 continue;
             }
-            let meta = fs::symlink_metadata(&entry.source).map_err(|e| {
-                format!(
-                    "Réactivation de {} impossible : {e}",
-                    entry.source.display()
-                )
-            })?;
-            if fast_move::invalid_alias(&entry.source, &entry.destination, meta.is_dir()) {
-                return Err("Retry refused: source and destination are identical or nested through their mounts".into());
+            // Une source disparue ou remplacée ne concerne que sa ligne, jamais les autres du lot.
+            let meta = match retry_source(entry) {
+                Ok(meta) => Some(meta),
+                Err(error) => {
+                    self.check_connection(job.id)?;
+                    entry.error = error;
+                    None
+                }
+            };
+            if let Some(meta) = &meta {
+                entry.resumed |= isolated;
+                entry.identity = (meta.dev(), meta.ino());
+                entry.size = if entry.kind == "file" { meta.len() } else { 0 };
+                entry.error.clear();
             }
-            // Les indices et descendants décrivent l’ancien type ; refuser une reprise ambiguë plutôt que les réutiliser.
-            if source_kind(&meta) != Some(entry.kind.as_str()) {
-                return Err(format!("Type de source modifié pour {}. Réajoutez cette source comme une nouvelle opération",entry.source.display()));
-            }
-            entry.identity = (meta.dev(), meta.ino());
-            entry.size = if entry.kind == "file" { meta.len() } else { 0 };
             entry.copied = 0;
             entry.verified = 0;
             // La réactivation recommence une copie : aucun préfixe ni rapport de l’essai restauré n’est réutilisé.
@@ -367,8 +463,11 @@ impl Engine {
             entry.cancel = false;
             entry.hidden = false;
             entry.paused = false;
-            entry.state = TransferState::Waiting;
-            entry.error.clear();
+            entry.state = if meta.is_some() {
+                TransferState::Waiting
+            } else {
+                TransferState::Error
+            };
             // Les journaux de fichiers ont été restaurés ; garder celui des dossiers encore utilisés protège leur provenance.
             if entry.kind != "directory" {
                 entry.undo = None;
@@ -381,8 +480,14 @@ impl Engine {
         job.retry_entries = None;
         job.retry_all = false;
         // Une réponse ponctuelle donnée avant annulation ne vaut pas pour un nouveau conflit.
-        job.resolution = None;
-        job.state = TransferState::Waiting;
+        job.resolutions.clear();
+        // Sans rien à copier, finir tout de suite : une file en pause ne le ferait jamais.
+        let failed = |entry: &Entry| entry.state == TransferState::Error;
+        job.state = if job.entries.iter().any(failed) && !job.entries.iter().any(Entry::pending) {
+            TransferState::Error
+        } else {
+            TransferState::Waiting
+        };
         job.error.clear();
         job.recovery = false;
         job.disks = scheduling::disks_for_entries(&job.entries);
@@ -396,6 +501,33 @@ impl Engine {
             if let Some(current) = state.jobs.iter_mut().find(|j| j.id == job.id) {
                 // Un réglage de débit effectué pendant la préparation reste prioritaire.
                 job.rate_limit = current.rate_limit;
+                job.cancel = current.cancel;
+                job.paused = current.paused;
+                job.resumed = current.resumed;
+                for ((entry, now), before) in
+                    job.entries.iter_mut().zip(&current.entries).zip(&controls)
+                {
+                    // Chaque demande est comparée séparément : une pause ne ravive pas l’ancienne annulation.
+                    let (cancel, paused, hidden, resumed) = before;
+                    if now.resumed != *resumed {
+                        entry.resumed = now.resumed;
+                    }
+                    if now.cancel != *cancel {
+                        entry.cancel = now.cancel;
+                    }
+                    if now.paused != *paused {
+                        entry.paused = now.paused;
+                    }
+                    if now.hidden != *hidden {
+                        entry.hidden = now.hidden;
+                    }
+                }
+                // Une remise en état demandée entre-temps retire la relance prévue.
+                if current.undo_requested && current.retry_entries.is_none() {
+                    job.undo_requested = true;
+                    job.undo_entries = current.undo_entries.clone();
+                    job.state = TransferState::UndoWaiting;
+                }
                 **current = job.clone();
             }
             state.row_layout = None;

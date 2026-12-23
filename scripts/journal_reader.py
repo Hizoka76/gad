@@ -54,6 +54,28 @@ def _patch(patch, raw):
     return value, result
 
 
+def _verified(line):
+    """Contenu d’un enregistrement intact, ou None."""
+    checksum, separator, payload = line[:-1].partition(b" ")
+    intact = line.endswith(b"\n") and separator and hashlib.md5(payload).hexdigest().encode() == checksum
+    return payload if intact else None
+
+
+def _lost_tail(log, offset):
+    """Fin perdue par une coupure de courant : des zéros qu’aucun enregistrement ne dit durables."""
+    end = log.find(b"\n", offset) + 1
+    first, last = log.find(b"\0", offset, end), log.rfind(b"\0", offset, end)
+    if first < 0:
+        return False
+    for line in log[last + 1:].split(b"\n"):
+        payload = _verified(line + b"\n")
+        if payload is not None:
+            synced = json.loads(payload).get("synced")
+            if synced is None or synced > first:
+                return False
+    return True
+
+
 def read_journal(path):
     """Superpose les deltas complets ; réessaie si une compaction remplace l’instantané."""
     path = Path(path)
@@ -74,11 +96,15 @@ def read_journal(path):
     jobs = {job["id"]: job for job in state["jobs"]}
     ids = [job["id"] for job in state["jobs"]]
     raw_jobs = {}
-    for line in log.splitlines(keepends=True):
-        if not line.endswith(b"\n"):
-            break
-        checksum, separator, payload = line[:-1].partition(b" ")
-        if not separator or hashlib.md5(payload).hexdigest().encode() != checksum:
+    offset = 0
+    # Seul le saut de ligne sépare les enregistrements ; bytes.splitlines couperait aussi sur \r.
+    for line in log.split(b"\n")[:-1]:
+        line += b"\n"
+        start, offset = offset, offset + len(line)
+        payload = _verified(line)
+        if payload is None:
+            if _lost_tail(log, start):
+                break
             raise ValueError("Enregistrement du journal endommagé")
         record = json.loads(payload)
         if record["sequence"] <= base:
@@ -93,7 +119,7 @@ def read_journal(path):
         raw_jobs = {key: value for key, value in raw_jobs.items() if key in id_set}
         if record.get("format") is None and isinstance(record.get("jobs"), list) and not record.get("full_jobs") and not record.get("patches"):
             field = "jobs"
-        elif type(record.get("format")) is int and record["format"] == 2 and record.get("jobs") is None:
+        elif type(record.get("format")) is int and record["format"] in (2, 3) and record.get("jobs") is None:
             field = "full_jobs"
         else:
             raise ValueError("Format du journal inconnu ou incohérent")
@@ -110,6 +136,22 @@ def read_journal(path):
                 raise ValueError("Base du delta absente ou répétée")
             updated.add(key)
             jobs[key], raw_jobs[key] = _patch(patch, raw_jobs[key])
+        if record.get("entry_patches") and record["format"] != 3:
+            raise ValueError("Format du journal inconnu ou incohérent")
+        for patch in record.get("entry_patches", []):
+            key = patch["id"]
+            if key not in id_set or key in updated or key not in jobs:
+                raise ValueError("Base des lignes absente ou répétée")
+            updated.add(key)
+            entries = list(jobs[key]["entries"])
+            for index, entry in patch["entries"]:
+                if type(index) is not int or not 0 <= index < len(entries):
+                    raise ValueError("Ligne hors du lot")
+                entries[index] = entry
+            jobs[key] = {**jobs[key], "state": patch["state"], "execution_order": patch["execution_order"],
+                         "rate_limit": patch["rate_limit"], "entries": entries}
+            # Le JSON exact du lot n’existe plus : un delta textuel exige ensuite un lot complet.
+            raw_jobs.pop(key, None)
         state = record["header"]
         sequence = record["sequence"]
     state["jobs"] = [jobs[key] for key in ids]

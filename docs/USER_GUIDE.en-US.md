@@ -1,10 +1,10 @@
 # Gad — User Guide
 
-**Gestionnaire Avancé de Duplication · Version 0.4.0**
+**Gestionnaire Avancé de Duplication · Version 0.5.0**
 
 **Gad, il copie.**
 
-US English edition, updated November 8, 2026.
+US English edition, updated December 23, 2026.
 
 [Quick Start](QUICK_START.en-US.md) · [Français](GUIDE_UTILISATEUR.md) · [All editions](README.en-US.md)
 
@@ -78,7 +78,7 @@ Check the PPA page for a published package matching your Ubuntu release. If `add
 
 #### Debian package `.deb`
 
-Download the package for your architecture, then install it with APT to resolve dependencies available in your repositories:
+Download the **amd64** package (64-bit Intel or AMD PC, the only supported architecture), then install it with APT to resolve dependencies available in your repositories:
 
 ```sh
 sudo apt install ./gad_VERSION_amd64.deb
@@ -257,7 +257,7 @@ A different destination or a copy-versus-move change remains a separate request.
 
 Gad validates all roots and scans the request before copying any of its files. Preparation can take time on a phone or network share. A failure is reported instead of silently starting only the portion that happened to scan successfully.
 
-Special files and paths outside the supported UTF-8 contract are rejected. A source symbolic link is copied as a link, including a broken link; Gad does not traverse it as a source folder.
+Special files, names outside UTF-8 and items that cannot be read become error rows; the rest of the request is transferred. Once the cause is fixed, retry the row: Gad scans the item again, including a folder’s contents. A source symbolic link is copied as a link, including a broken link; Gad does not traverse it as a source folder. Likewise, a source that disappeared or was replaced only fails its own row when a request is resumed or retried.
 
 ## Excluding items from transfers
 
@@ -376,7 +376,7 @@ Priorities are saved. Processing next does not interrupt the current file or rem
 
 **Pause all** pauses the queue and changes to **Resume queue** (Resume queue). Completed files keep their status. The context menu can pause or resume selected requests or entries. Pausing one request lets other admissible requests advance.
 
-A pause takes effect at a checkpoint rather than forcibly interrupting an active system call. A selected resume removes the global pause so the selection can proceed; pauses belonging to other requests remain in force.
+A pause takes effect at a checkpoint rather than forcibly interrupting an active system call. When the whole queue is paused, **Resume** in the context menu moves **only the selected rows** forward: everything else keeps waiting, and the button still shows **Resume queue**. A file suspended halfway gives up its place and keeps the bytes already copied; to a remote service without a resume point, it starts over. Reactivating canceled rows follows the same rule.
 
 Cancellation is available during a pause. An explicitly requested undo can also run while ordinary copying is globally paused. The pause control in Plasma and the tray menu stays synchronized with the main window.
 
@@ -404,7 +404,7 @@ A conflict panel shows the filename, selectable path, size, and modification tim
 | **Keep both** | Keep the existing file and choose an available copy name for the new result. |
 | **Replace existing file** | Replace it, retaining the old destination privately for undo. |
 
-The checkbox applies the decision to later conflicts **in that request**. It resets when you change the displayed conflict. With several conflicts, use the selector to choose which one to inspect. A new conflict does not silently switch the item you are deciding about.
+A conflict does not hold the other files: Gad sets the row aside, continues with the rest of the request and the queue, and waits for your answer. Only later requests using the same paths wait too. The checkbox applies the decision to all conflicts **in that request**, present and future. It resets when you change the displayed conflict. With several conflicts, use the selector to choose which one to inspect; it lists the first 200 while the title counts them all. A new conflict does not silently switch the item you are deciding about.
 
 **Show file in list** locates the blocked row, including when a filter hid it. A file occupying a required folder path, or an unsafe symbolic link in that path, can produce an error instead of an automatic folder replacement.
 
@@ -504,7 +504,7 @@ MD5 verifies consistency of this transfer path. It is not a cryptographic guaran
 
 **Verify properties** compares exposed owner, group, permission bits, POSIX ACLs, and extended attributes. It distinguishes known differences from unavailable checks. Attribute values are not included in saved reports; the report lists differences and unavailable checks. Modification dates are outside this comparison.
 
-Ordinary copies preserve basic permissions and modification time where supported; they do not gain backup-grade owner, ACL, or xattr preservation simply because this box is enabled.
+Ordinary copies preserve basic permissions, modification times (folders included) and user attributes such as Dolphin tags, ratings and comments, where supported; owners, ACLs and system attributes are not reproduced, even when this box is enabled.
 
 For a copy, a property mismatch can leave the successfully copied result with a warning. For a copy-and-delete move, a failed check before publication preserves the original and prior destination; a failed post-publication check keeps the original and a journal for the created result. A fast rename has already moved the object, so a later warning does not claim the source still exists.
 
@@ -512,9 +512,9 @@ The option is remembered and captured per new request. Reports are available in 
 
 ## Checking available space
 
-**Check available space** estimates the remaining storage required by analyzed requests, including queued and paused copies sharing a volume. Separate volumes are calculated independently.
+**Check available space** estimates the storage a request still needs, together with the requests ahead of it and the one already running on the same volume. A request further down the queue, or a paused row, does not block it: it is checked when its turn comes. Separate volumes are calculated independently.
 
-Old destinations and undo backups already occupy space and are not treated as free capacity during replacement. Recognized allocated resume temporaries are not counted twice. Block allocation rounding is considered. A proven fast rename does not require a second full copy of the data.
+Old destinations and undo backups already occupy space and are not treated as free capacity during replacement. Recognized allocated resume temporaries are not counted twice. Block allocation rounding is considered. A proven fast rename does not require a second full copy of the data. For a sparse file on a local disk, only the areas that contain data are counted.
 
 Known insufficient space prevents that request from starting. **If capacity cannot be estimated, Gad warns and continues** instead of blocking indefinitely. The warning can remain visible after success. This is an estimate, not a disk-space reservation: another program can consume space afterward, and later additions must be considered separately.
 
@@ -618,7 +618,7 @@ For diagnostics, record the About version, copy versus move, full error text, an
 
 ## Limits and good practices
 
-Gad manages transfers and journal-based undo; it does not provide a backup system's complete ownership, ACL, xattr, hard-link, or sparse-file guarantees. Ordinary copies do not preserve hard-link relationships or sparse allocation. A proven rename retains the existing object instead.
+Gad manages transfers and journal-based undo; it does not provide a backup system's complete ownership, ACL, xattr, hard-link, or sparse-file guarantees. Ordinary copies do not preserve hard-link relationships. Empty areas of a sparse file, such as a disk image, stay unallocated on a local disk. A copy drops a program's setuid and setgid permissions; a move keeps them only if the owner and group do not change. A proven rename retains the existing object instead.
 
 MD5 adds independent content checks but is not protection against deliberately constructed collisions. A group of file copies is not an atomic transaction. Concurrent modifications by other programs and filesystem synchronization behavior still matter.
 
@@ -646,7 +646,7 @@ This option is disabled by default, saved, and captured for new requests. Moves 
 
 For **Ctrl+V**, launch **Konqueror with Gad** from the application menu or run `gad-konqueror`. This launcher loads a plugin only in Konqueror. File pastes go to Gad using the active view’s folder; pasting text into the address bar and input fields stays native. **Shift+Insert** keeps the usual KIO paste. Supported remote destinations remain available.
 
-The plugin also exposes the active folder to **Paste into the open folder with Gad**, without relying on window titles or stale selections. The standard Konqueror launcher is preserved. Ctrl+V integration is validated with Konqueror 26.08 (Qt 6). If Konqueror is installed after Gad, rerun `python3 scripts/install.py` to build its plugin.
+The plugin also exposes the active folder to **Paste into the open folder with Gad**, without relying on window titles or stale selections. The standard Konqueror launcher is preserved. Ctrl+V integration is validated with Konqueror 26.08 (Qt 6). The plugin is built only by an installation from source: the `.deb` package does not include it, and the settings then hide its options. If Konqueror is installed after Gad, rerun `python3 scripts/install.py` to build its plugin.
 
 ### Documentation from About {#about-documentation}
 

@@ -1,12 +1,28 @@
 """Contrôles du catalogue embarqué sans dépendance aux outils Linguist."""
 import json
 from pathlib import Path
+import re
 import sys
 import tempfile
 import unittest
+import xml.etree.ElementTree as ET
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[2] / "scripts"))
 import translations
+
+
+ENGINE_ROOT = Path(__file__).resolve().parents[2]
+
+
+class EngineMessageTests(unittest.TestCase):
+    def test_every_engine_template_is_translated_in_every_catalog(self):
+        header = (ENGINE_ROOT / 'native/engine_messages.h').read_text()
+        templates = set(re.findall(r'QStringLiteral\("(.*)"\)', header))
+        self.assertGreater(len(templates), 50)
+        for catalog in (ENGINE_ROOT / 'translations').glob('gad_*.ts'):
+            context = next(c for c in ET.parse(catalog).findall('context') if c.findtext('name') == 'Engine')
+            known = {message.findtext('source') for message in context.findall('message')}
+            self.assertEqual(templates - known, set(), catalog.name)
 
 
 class TranslationsTest(unittest.TestCase):

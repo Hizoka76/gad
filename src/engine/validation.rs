@@ -34,6 +34,7 @@ pub(super) fn preserve_controls(entries: &mut [Entry], previous: &[Entry]) {
         let old = &previous[*index];
         *index = next[*index];
         entry.paused = old.paused;
+        entry.resumed = old.resumed;
         entry.hidden |= old.hidden;
         entry.cancel |= old.cancel;
         if entry.cancel && !terminal(&entry.state) {
@@ -50,8 +51,7 @@ impl Engine {
         destination: &Path,
     ) -> Result<PathBuf, String> {
         self.checkpoint_preparation(id)?;
-        let destination =
-            fs::canonicalize(destination).map_err(|e| format!("Destination : {e}"))?;
+        let destination = fs::canonicalize(destination).map_err(|e| format!("Destination: {e}"))?;
         if !destination.is_dir() {
             return Err("The destination must be an existing folder".into());
         }
@@ -86,14 +86,14 @@ impl Engine {
                     return Err("A folder cannot be copied into itself".into());
                 }
                 if destination.join(name) == canonical {
-                    return Err("La source et la destination sont identiques".into());
+                    return Err("The source and the destination are identical".into());
                 }
             } else {
                 // Normaliser seulement le parent : le lien lui-même, même pendant, ne doit jamais être suivi.
-                let parent = fs::canonicalize(source.parent().ok_or("Dossier source absent")?)
+                let parent = fs::canonicalize(source.parent().ok_or("Source folder missing")?)
                     .map_err(|e| e.to_string())?;
                 if parent.join(name) == destination.join(name) {
-                    return Err("La source et la destination sont identiques".into());
+                    return Err("The source and the destination are identical".into());
                 }
             }
         }
@@ -329,7 +329,7 @@ impl Engine {
                 state.row_layout = None;
                 // Une pause demandée après le collage est prioritaire sur son lancement automatique.
                 if resume {
-                    state.paused = false;
+                    state.set_paused(false);
                 }
             }
             if let Err(error) = engine.save() {

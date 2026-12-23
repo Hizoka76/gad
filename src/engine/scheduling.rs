@@ -88,7 +88,7 @@ pub(super) fn compatible_jobs(a: &Job, b: &Job) -> bool {
         };
         return !a_paths
             .iter()
-            .any(|a| b_paths.iter().any(|b| a.starts_with(b) || b.starts_with(a)));
+            .any(|path| fast_move::overlaps(b_paths, path));
     }
     compatible(&a.disks, &b.disks)
 }
@@ -122,7 +122,7 @@ pub(super) fn next(state: &mut State) -> Option<(u64, bool)> {
             && job.cancel
             && matches!(
                 job.state,
-                TransferState::Waiting | TransferState::DeviceWaiting
+                TransferState::Waiting | TransferState::DeviceWaiting | TransferState::Conflict
             )
         {
             job.state = TransferState::Cancelled;
@@ -133,12 +133,23 @@ pub(super) fn next(state: &mut State) -> Option<(u64, bool)> {
             }
         }
     }
-    if state.paused || state.active.len() >= 2 {
+    // Une pause globale ne laisse passer que les lignes reprises seules.
+    if state.active.len() >= 2 || (state.paused && !state.resumed_work()) {
+        return None;
+    }
+    // Un réveil sans lot prêt ne doit pas parcourir toutes les lignes de la file.
+    if !state
+        .jobs
+        .iter()
+        .any(|job| job.state == TransferState::Waiting && !state.active.contains_key(&job.id))
+    {
         return None;
     }
     // Un lot bloqué réserve aussi son ordre sur ses disques face aux candidats suivants.
     let mut earlier: Vec<&Job> = Vec::new();
-    for id in row_queue::ordered_jobs(state) {
+    let ordered = row_queue::ordered_jobs(state);
+    let undecided = row_queue::Undecided::new(state);
+    for id in ordered {
         let job = &**state.jobs.iter().find(|job| job.id == id).unwrap();
         // Une préparation ne réserve ni un disque ni l’ordre des collages immédiats.
         if job.start_required
@@ -153,8 +164,9 @@ pub(super) fn next(state: &mut State) -> Option<(u64, bool)> {
             break;
         }
         if job.state != TransferState::Waiting
-            || job.paused
+            || !state.job_ready(job)
             || row_queue::blocked_by_partial_request(state, job.id)
+            || undecided.holder(job).is_some()
         {
             continue;
         }

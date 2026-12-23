@@ -1,9 +1,11 @@
 """Vérifier l’installation système isolée et l’exclusion des données privées des sources."""
+import json
 import os
 from pathlib import Path
 import sys
 import tarfile
 import tempfile
+import tomllib
 import unittest
 from unittest.mock import patch
 
@@ -13,6 +15,15 @@ import package
 
 
 class PackagingTests(unittest.TestCase):
+    def test_versions_architecture_and_service_menus_agree(self):
+        root = Path(__file__).resolve().parents[2]
+        version = tomllib.loads((root / 'Cargo.toml').read_text())['package']['version']
+        plugin = json.loads((root / 'native/konqueror/plugin.json').read_text())
+        self.assertEqual(plugin['KPlugin']['Version'], version)
+        self.assertIn('Package: gad\nArchitecture: amd64\n', (root / 'debian/control').read_text())
+        # L’installation personnelle propose les mêmes protocoles que le paquet, pour les deux actions.
+        self.assertEqual((root / 'scripts/install.py').read_text().count('X-KDE-Protocols=file,ftp,sftp,smb,kdeconnect'), 2)
+
     def test_system_install_only_writes_destination(self):
         with tempfile.TemporaryDirectory() as temporary:
             root = Path(temporary)

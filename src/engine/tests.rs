@@ -126,10 +126,7 @@ fn pause_fifo_cancel_and_conflict_rename() {
         .request(&json!({"command":"resolve","id":third,"action":"rename","all":true}).to_string())
         .unwrap();
     wait(&engine, |s| s["jobs"][2]["state"] == "done");
-    assert!(fixture
-        .0
-        .join("dest/source/sub/été\n (copie 1).txt")
-        .exists());
+    assert!(fixture.0.join("dest/source/sub/été\n (1).txt").exists());
 }
 #[test]
 /// Vérifie que les destinations symboliques et sources spéciales ne contournent pas les contrôles.
@@ -220,12 +217,21 @@ fn handles_dangling_symlinks_and_rejects_non_utf8_names_cleanly() {
         b"x",
     )
     .unwrap();
+    engine
+        .request(r#"{"command":"configure","conflict_policy":"rename"}"#)
+        .unwrap();
     fixture.enqueue(&engine);
+    // Seul ce nom est refusé : ses voisins sont copiés.
     let result = wait(&engine, |s| s["jobs"][1]["state"] == "error");
-    assert!(result["jobs"][1]["error"]
-        .as_str()
+    let refused = result["jobs"][1]["entries"]
+        .as_array()
         .unwrap()
-        .contains("UTF-8"));
+        .iter()
+        .filter(|entry| entry["state"] == "error" && entry["kind"] != "directory")
+        .collect::<Vec<_>>();
+    assert_eq!(refused.len(), 1, "{result}");
+    assert!(refused[0]["error"].as_str().unwrap().contains("UTF-8"));
+    assert!(fixture.0.join("dest/source/sub/été\n (1).txt").exists());
 }
 #[test]
 /// Vérifie que le déplacement ne retire les sources qu’après réussite des copies.
@@ -797,7 +803,7 @@ fn clearing_history_keeps_foreign_backups_and_clears_the_others() {
         undo["original"]["dev"] = json!(u64::MAX);
     });
     let error = loaded.request(r#"{"command":"clear"}"#).unwrap_err();
-    assert!(error.contains("Remontez le volume"), "{error}");
+    assert!(error.contains("Mount it again"), "{error}");
     let state = loaded.request(r#"{"command":"status"}"#).unwrap();
     let jobs = state["jobs"].as_array().unwrap();
     assert_eq!(jobs.len(), 1, "{state}");
@@ -805,7 +811,7 @@ fn clearing_history_keeps_foreign_backups_and_clears_the_others() {
     assert!(jobs[0]["error"]
         .as_str()
         .unwrap()
-        .contains("Nettoyage incomplet"));
+        .contains("Cleanup incomplete"));
 }
 #[test]
 /// Vérifie que une sauvegarde absente ne provoque pas la suppression du seul résultat restant.
@@ -1162,11 +1168,14 @@ fn parallel_workers_run_two_independent_jobs_and_keep_shared_disks_queued() {
     let fixtures = [Fixture::new(), Fixture::new(), Fixture::new()];
     let engine = Engine::new();
     engine
+        .request(r#"{"command":"configure","rate_limit":4096}"#)
+        .unwrap();
+    engine
         .request(r#"{"command":"pause","paused":true}"#)
         .unwrap();
     for f in &fixtures {
-        fs::create_dir_all(f.0.join("dest/source/sub")).unwrap();
-        fs::write(f.0.join("dest/source/sub/été\n.txt"), b"existing").unwrap();
+        // Un gros fichier sous un très faible débit garde sa réservation pendant les contrôles.
+        fs::write(f.0.join("source/sub/été\n.txt"), vec![1; 1 << 20]).unwrap();
         f.enqueue(&engine);
     }
     wait(&engine, |s| {
@@ -1190,12 +1199,12 @@ fn parallel_workers_run_two_independent_jobs_and_keep_shared_disks_queued() {
             .as_array()
             .unwrap()
             .iter()
-            .any(|e| e["state"] == "conflict")
+            .any(|e| e["kind"] == "file" && e["state"] == "running")
             && s["jobs"][1]["entries"]
                 .as_array()
                 .unwrap()
                 .iter()
-                .any(|e| e["state"] == "conflict")
+                .any(|e| e["kind"] == "file" && e["state"] == "running")
     });
     assert_eq!(engine.shared.state.lock().unwrap().active.len(), 2);
     assert_eq!(
@@ -1445,8 +1454,8 @@ fn selected_restore_after_cancel_all_leaves_other_completed_outputs_alone() {
     engine.request(r#"{"command":"shutdown"}"#).unwrap();
 }
 #[test]
-/// Vérifie que la pause d’un lot laisse un autre avancer et sa reprise retire la pause globale.
-fn pausing_selected_job_allows_another_job_then_resuming_clears_global_pause() {
+/// Vérifie que la pause d’un lot laisse un autre avancer et sa reprise seule garde la pause globale.
+fn pausing_selected_job_allows_another_job_then_resumes_alone() {
     let f = Fixture::new();
     let other = Fixture::new();
     let engine = Engine::new();
@@ -1472,7 +1481,7 @@ fn pausing_selected_job_allows_another_job_then_resuming_clears_global_pause() {
         .request(r#"{"command":"pause_selection","jobs":[1],"entries":[],"paused":false}"#)
         .unwrap();
     wait(&engine, |s| {
-        s["jobs"][0]["state"] == "done" && s["paused"] == false
+        s["jobs"][0]["state"] == "done" && s["paused"] == true
     });
     engine.request(r#"{"command":"shutdown"}"#).unwrap();
 }
@@ -1860,14 +1869,12 @@ fn retry_cancelled_row_preserves_other_entry_errors_in_job_status() {
         )
         .unwrap();
     wait(&engine, |s| {
-        s["jobs"][0]["entries"][0]["state"] == "conflict"
+        s["jobs"][0]["entries"][1]["state"] == "conflict"
     });
     engine
         .request(r#"{"command":"resolve","id":1,"index":0,"action":"replace"}"#)
         .unwrap();
-    wait(&engine, |s| {
-        s["jobs"][0]["entries"][1]["state"] == "conflict"
-    });
+    wait(&engine, |s| s["jobs"][0]["entries"][0]["state"] == "error");
     engine.request(r#"{"command":"cancel_all"}"#).unwrap();
     wait(&engine, |s| s["jobs"][0]["state"] == "cancelled");
     engine
@@ -1887,7 +1894,7 @@ fn retry_cancelled_row_preserves_other_entry_errors_in_job_status() {
     assert_eq!(state["jobs"][0]["state"], "error");
     assert!(f.0.join("dest/first.txt").is_dir());
     assert_eq!(
-        fs::read(f.0.join("dest/second (copie 1).txt")).unwrap(),
+        fs::read(f.0.join("dest/second (1).txt")).unwrap(),
         b"second"
     );
     engine.request(r#"{"command":"shutdown"}"#).unwrap();
@@ -2099,11 +2106,11 @@ fn review_retry_refuses_changed_source_kind() {
         let state = wait(&engine, |s| {
             terminal(s["jobs"][0]["state"].as_str().unwrap())
         });
-        assert_eq!(state["jobs"][0]["state"], "undo_error", "{state}");
-        assert!(state["jobs"][0]["error"]
+        assert_eq!(state["jobs"][0]["state"], "error", "{state}");
+        assert!(state["jobs"][0]["entries"][0]["error"]
             .as_str()
             .unwrap()
-            .contains("Type de source modifié"));
+            .contains("The source type changed"));
         assert!(!f.0.join("dest/changing").exists());
         assert_eq!(fs::read(&source).unwrap(), b"replacement file");
         engine.request(r#"{"command":"shutdown"}"#).unwrap();
@@ -2430,16 +2437,18 @@ fn fast_move_runs_beside_copy_on_same_volume() {
     let moving = f.0.join("other/quick.txt");
     fs::write(&moving, b"quick").unwrap();
     let inode = fs::metadata(&moving).unwrap().ino();
-    fs::create_dir_all(f.0.join("dest/source/sub")).unwrap();
-    fs::write(f.0.join("dest/source/sub/été\n.txt"), b"old").unwrap();
+    fs::write(f.0.join("source/sub/été\n.txt"), vec![1; 1 << 20]).unwrap();
     let engine = Engine::new();
+    engine
+        .request(r#"{"command":"configure","rate_limit":4096}"#)
+        .unwrap();
     f.enqueue(&engine);
     wait(&engine, |s| {
         s["jobs"][0]["entries"]
             .as_array()
             .unwrap()
             .iter()
-            .any(|e| e["state"] == "conflict")
+            .any(|e| e["kind"] == "file" && e["state"] == "running")
     });
     engine.request(&json!({"command":"enqueue","mode":"move","sources":[moving],"destination":f.0.join("arrivals")}).to_string()).unwrap();
     let state = wait(&engine, |s| s["jobs"][1]["state"] == "done");
@@ -2795,10 +2804,13 @@ fn fast_move_shares_destination_folder_with_active_copy() {
     let moving_source = f.0.join("other/quick.txt");
     let copied_target = f.0.join("dest/été\n.txt");
     let moving_target = f.0.join("dest/quick.txt");
-    fs::write(&copied_target, b"existing").unwrap();
+    fs::write(&copied_source, vec![1; 1 << 20]).unwrap();
     fs::write(&moving_source, b"quick").unwrap();
     let inode = fs::metadata(&moving_source).unwrap().ino();
     let engine = Engine::new();
+    engine
+        .request(r#"{"command":"configure","rate_limit":4096}"#)
+        .unwrap();
     engine
         .request(
             &json!({"command":"enqueue","sources":[copied_source],"destination":f.0.join("dest")})
@@ -2806,7 +2818,7 @@ fn fast_move_shares_destination_folder_with_active_copy() {
         )
         .unwrap();
     wait(&engine, |s| {
-        s["jobs"][0]["entries"][0]["state"] == "conflict"
+        s["jobs"][0]["entries"][0]["state"] == "running"
     });
     engine.request(&json!({"command":"enqueue","mode":"move","sources":[moving_source],"destination":f.0.join("dest")}).to_string()).unwrap();
     let state = wait(&engine, |s| s["jobs"][1]["state"] == "done");
@@ -2814,7 +2826,7 @@ fn fast_move_shares_destination_folder_with_active_copy() {
     assert_eq!(state["jobs"][1]["fast_move"], true);
     assert_eq!(fs::metadata(&moving_target).unwrap().ino(), inode);
     assert!(!moving_source.exists());
-    assert_eq!(fs::read(&copied_target).unwrap(), b"existing");
+    assert!(!copied_target.exists());
     assert!(copied_source.exists());
     engine.request(r#"{"command":"cancel_all"}"#).unwrap();
     wait(&engine, |s| s["jobs"][0]["state"] == "cancelled");
@@ -2827,7 +2839,7 @@ fn fast_move_shares_destination_folder_with_active_copy() {
             .all(|job| job["state"] == "undone")
     });
     assert_eq!(fs::metadata(&moving_source).unwrap().ino(), inode);
-    assert_eq!(fs::read(&copied_target).unwrap(), b"existing");
+    assert!(!copied_target.exists());
     engine.request(r#"{"command":"shutdown"}"#).unwrap();
 }
 
@@ -2837,8 +2849,8 @@ fn fast_move_conflict_rename_reserves_new_output_before_copying() {
     let f = Fixture::local();
     fs::create_dir(f.0.join("other")).unwrap();
     let copied_source = f.0.join("source/sub/été\n.txt");
-    let moving_source = f.0.join("other/été\n (copie 1).txt");
-    let renamed_target = f.0.join("dest/été\n (copie 1).txt");
+    let moving_source = f.0.join("other/été\n (1).txt");
+    let renamed_target = f.0.join("dest/été\n (1).txt");
     fs::write(&moving_source, b"quick").unwrap();
     let engine = Engine::new();
     engine
@@ -3896,6 +3908,24 @@ fn set_test_attribute(path: &Path, name: &str, value: &[u8]) {
     assert_eq!(code, 0, "{}", std::io::Error::last_os_error());
 }
 
+/// Seule une propriété qu’un compte ordinaire ne reproduit pas doit encore être signalée perdue.
+fn set_test_acl(path: &Path) {
+    let uid = fs::metadata(path).unwrap().uid();
+    let mut acl = 2u32.to_le_bytes().to_vec();
+    for (tag, permission, id) in [
+        (1u16, 6u16, u32::MAX),
+        (2, 4, uid + 123),
+        (4, 4, u32::MAX),
+        (16, 4, u32::MAX),
+        (32, 0, u32::MAX),
+    ] {
+        acl.extend(tag.to_le_bytes());
+        acl.extend(permission.to_le_bytes());
+        acl.extend(id.to_le_bytes());
+    }
+    set_test_attribute(path, "system.posix_acl_access", &acl);
+}
+
 #[test]
 /// Une copie ordinaire vérifiée indique l’égalité des propriétés visibles, indépendamment du MD5.
 fn properties_copy_checks_equal_metadata() {
@@ -3912,8 +3942,8 @@ fn properties_copy_checks_equal_metadata() {
 }
 
 #[test]
-/// Une copie avec xattr perdu reste terminée, mais expose la différence sans journaliser la valeur privée.
-fn properties_copy_warns_when_extended_attribute_is_lost() {
+/// Une copie garde les étiquettes de l’utilisateur, sans journaliser leur valeur privée.
+fn properties_copy_keeps_user_attributes_without_journaling_them() {
     let f = Fixture::local();
     let source = f.0.join("source/sub/été\n.txt");
     set_test_attribute(&source, "user.gad-secret", b"valeur-privee\0\xff");
@@ -3921,10 +3951,7 @@ fn properties_copy_warns_when_extended_attribute_is_lost() {
     engine.request(&json!({"command":"enqueue","sources":[source],"destination":f.0.join("dest"),"verify_properties":true,"verify_md5":true}).to_string()).unwrap();
     let done = wait(&engine, |s| s["jobs"][0]["state"] == "done");
     let report = &done["jobs"][0]["entries"][0]["properties"];
-    assert_eq!(report["status"], "different");
-    assert!(report["differences"]
-        .to_string()
-        .contains("user.gad-secret"));
+    assert_eq!(report["status"], "ok", "{report}");
     assert!(!done.to_string().contains("valeur-privee"));
     assert_eq!(fs::read(source).unwrap(), b"bonjour\0monde");
     engine.request(r#"{"command":"shutdown"}"#).unwrap();
@@ -3936,7 +3963,7 @@ fn properties_classic_move_preserves_original_and_existing_destination() {
     let f = Fixture::local();
     let source = f.0.join("source/sub/été\n.txt");
     let target = f.0.join("dest/été\n.txt");
-    set_test_attribute(&source, "user.gad", b"important");
+    set_test_acl(&source);
     fs::write(&target, b"ancienne destination").unwrap();
     let engine = Engine::new();
     engine.request(&json!({"command":"enqueue","mode":"move","sources":[source],"destination":f.0.join("dest"),"verify_properties":true,"verify_md5":true}).to_string()).unwrap();
@@ -4031,20 +4058,7 @@ fn properties_symlink_is_checked_without_following_target() {
 fn properties_detects_lost_posix_acl() {
     let f = Fixture::local();
     let source = f.0.join("source/sub/été\n.txt");
-    let uid = fs::metadata(&source).unwrap().uid();
-    let mut acl = 2u32.to_le_bytes().to_vec();
-    for (tag, permission, id) in [
-        (1u16, 6u16, u32::MAX),
-        (2, 4, uid + 123),
-        (4, 4, u32::MAX),
-        (16, 4, u32::MAX),
-        (32, 0, u32::MAX),
-    ] {
-        acl.extend(tag.to_le_bytes());
-        acl.extend(permission.to_le_bytes());
-        acl.extend(id.to_le_bytes());
-    }
-    set_test_attribute(&source, "system.posix_acl_access", &acl);
+    set_test_acl(&source);
     let engine = Engine::new();
     engine.request(&json!({"command":"enqueue","sources":[source],"destination":f.0.join("dest"),"verify_properties":true}).to_string()).unwrap();
     let done = wait(&engine, |s| s["jobs"][0]["state"] == "done");
@@ -4174,7 +4188,7 @@ fn tree_directory_completion_ignores_other_destination_branch() {
     job.entries[0].state = TransferState::Running;
     job.entries[1].state = TransferState::Done;
     job.entries[2].state = TransferState::Waiting;
-    finish_directories(&mut job);
+    directories::finish(&mut job);
     assert_eq!(job.entries[0].state, TransferState::Done);
     assert_eq!(job.entries[2].state, TransferState::Waiting);
     engine.request(r#"{"command":"cancel_all"}"#).unwrap();
@@ -4254,13 +4268,15 @@ fn insufficient_space_stops_batch_before_writing_and_preserves_source() {
     let free = space::volume(&fixture.0.join("dest/file"))
         .unwrap()
         .available;
-    let source = fixture.0.join("source/sub/été\n.txt");
-    fs::OpenOptions::new()
-        .write(true)
-        .open(&source)
-        .unwrap()
-        .set_len(free.saturating_add(1024 * 1024))
-        .unwrap();
+    // Une copie écrit autant de fichiers que de liens physiques : la demande dépasse le volume
+    // sans le remplir, contrairement à un fichier creux dont les trous ne demandent rien.
+    let source = fixture.0.join("source/data");
+    let size = 32u64 << 20;
+    fs::write(&source, vec![1; size as usize]).unwrap();
+    // Marge large : les tests voisins libèrent de la place pendant celui-ci.
+    for number in 0..=(free + (4 << 30)) / size {
+        fs::hard_link(&source, fixture.0.join(format!("source/link{number}"))).unwrap();
+    }
     engine
         .request(r#"{"command":"configure","verify_space":true}"#)
         .unwrap();
@@ -4274,9 +4290,9 @@ fn insufficient_space_stops_batch_before_writing_and_preserves_source() {
     assert!(state["jobs"][0]["error"]
         .as_str()
         .unwrap()
-        .contains("Espace insuffisant"));
+        .contains("Not enough space"));
     assert!(!target.join("source").exists());
-    assert_eq!(fs::metadata(source).unwrap().len(), free + 1024 * 1024);
+    assert_eq!(fs::metadata(source).unwrap().len(), size);
 }
 #[test]
 /// Les montages imbriqués et liens finaux utilisent le parent réellement alloué.
@@ -4566,17 +4582,16 @@ fn row_order_interleaves_independent_sources_and_keeps_undo_valid() {
     );
 }
 #[test]
-/// Les frères d’un dossier se réordonnent ; un conflit rend l’ordre d’exécution observable sans temporisation.
+/// Les frères d’un dossier se réordonnent ; un très faible débit rend l’ordre d’exécution observable.
 fn row_order_reorders_folder_children_without_changing_their_parent() {
     let f = Fixture::new();
     let engine = Engine::new();
     for name in ["a.txt", "b.txt"] {
-        fs::write(f.0.join("source").join(name), name.as_bytes()).unwrap();
+        fs::write(f.0.join("source").join(name), vec![1; 1 << 20]).unwrap();
     }
-    fs::create_dir(f.0.join("dest/source")).unwrap();
-    for name in ["a.txt", "b.txt"] {
-        fs::write(f.0.join("dest/source").join(name), b"ancien").unwrap();
-    }
+    engine
+        .request(r#"{"command":"configure","rate_limit":4096}"#)
+        .unwrap();
     engine
         .request(r#"{"command":"pause","paused":true}"#)
         .unwrap();
@@ -4596,14 +4611,14 @@ fn row_order_reorders_folder_children_without_changing_their_parent() {
         .request(r#"{"command":"pause","paused":false}"#)
         .unwrap();
     let state = wait(&engine, |s| {
-        s["jobs"][0]["entries"][b]["state"] == "conflict"
+        s["jobs"][0]["entries"][b]["state"] == "running"
     });
     assert_eq!(state["jobs"][0]["entries"][a]["state"], "waiting");
     engine
-        .request(r#"{"command":"resolve","id":1,"action":"skip","all":true}"#)
+        .request(r#"{"command":"configure","rate_limit":0}"#)
         .unwrap();
     wait(&engine, |s| s["jobs"][0]["state"] == "done");
-    assert_eq!(fs::read(f.0.join("dest/source/a.txt")).unwrap(), b"ancien");
+    assert!(f.0.join("dest/source/a.txt").exists());
 }
 #[test]
 /// Un déplacement de priorité ne peut ni sortir un fichier de son dossier ni changer sa destination.
@@ -4958,12 +4973,12 @@ fn row_order_rename_preserves_names_reserved_by_other_pending_entries() {
     let f = Fixture::new();
     let engine = Engine::new();
     fs::write(f.0.join("a.txt"), b"nouveau").unwrap();
-    fs::write(f.0.join("a (copie 1).txt"), b"prevu").unwrap();
+    fs::write(f.0.join("a (1).txt"), b"prevu").unwrap();
     fs::write(f.0.join("dest/a.txt"), b"ancien").unwrap();
     engine
         .request(r#"{"command":"pause","paused":true}"#)
         .unwrap();
-    engine.request(&json!({"command":"enqueue","sources":[f.0.join("a (copie 1).txt"),f.0.join("a.txt")],"destination":f.0.join("dest")}).to_string()).unwrap();
+    engine.request(&json!({"command":"enqueue","sources":[f.0.join("a (1).txt"),f.0.join("a.txt")],"destination":f.0.join("dest")}).to_string()).unwrap();
     wait(&engine, |s| s["jobs"][0]["state"] == "waiting");
     engine.request(r#"{"command":"reorder_rows","rows":[{"job":1,"index":1}],"target":{"job":1,"index":0},"action":"before"}"#).unwrap();
     engine
@@ -4976,14 +4991,8 @@ fn row_order_rename_preserves_names_reserved_by_other_pending_entries() {
         .request(r#"{"command":"resolve","id":1,"action":"rename","all":false}"#)
         .unwrap();
     wait(&engine, |s| s["jobs"][0]["state"] == "done");
-    assert_eq!(
-        fs::read(f.0.join("dest/a (copie 1).txt")).unwrap(),
-        b"prevu"
-    );
-    assert_eq!(
-        fs::read(f.0.join("dest/a (copie 2).txt")).unwrap(),
-        b"nouveau"
-    );
+    assert_eq!(fs::read(f.0.join("dest/a (1).txt")).unwrap(), b"prevu");
+    assert_eq!(fs::read(f.0.join("dest/a (2).txt")).unwrap(), b"nouveau");
     let undone = request_undo(&engine, vec![1]);
     assert_eq!(undone["jobs"][0]["state"], "undone");
     assert_eq!(fs::read(f.0.join("dest/a.txt")).unwrap(), b"ancien");
@@ -5503,11 +5512,16 @@ fn reconnect_refuses_changed_source_and_preserves_partial() {
     fs::rename(f.0.join("offline/large"), f.0.join("offline/old-large")).unwrap();
     fs::write(f.0.join("offline/large"), vec![4u8; 2 * 1024 * 1024]).unwrap();
     fs::rename(f.0.join("offline"), f.0.join("source")).unwrap();
+    // Seule la ligne remplacée est refusée ; ses voisines finissent.
     let refused = wait(&engine, |s| s["jobs"][0]["state"] == "error");
-    assert!(refused["jobs"][0]["error"]
-        .as_str()
-        .unwrap()
-        .contains("Resume refused"));
+    let rows = refused["jobs"][0]["entries"].as_array().unwrap();
+    let large = |e: &&Value| e["source"].as_str().unwrap().ends_with("large");
+    let row = rows.iter().find(large).unwrap();
+    assert!(row["error"].as_str().unwrap().contains("Resume refused"));
+    assert!(rows
+        .iter()
+        .filter(|e| e["kind"] == "file" && !large(e))
+        .all(|e| e["state"] == "done"));
     assert!(partial.exists());
     assert!(!f.0.join("dest/source/large").exists());
 }
@@ -5922,7 +5936,12 @@ fn errors_retry_can_recover_after_failed_retry_preparation() {
     engine
         .request(r#"{"command":"retry_errors","jobs":[1],"entries":[]}"#)
         .unwrap();
-    wait(&engine, |s| s["jobs"][0]["state"] == "undo_error");
+    wait(&engine, |s| {
+        s["jobs"][0]["state"] == "error"
+            && s["jobs"][0]["entries"][0]["error"]
+                .as_str()
+                .is_some_and(|error| error.contains("Cannot retry"))
+    });
     let report = engine.request(r#"{"command":"error_report"}"#).unwrap();
     assert!(report["records"]
         .as_array()
@@ -6302,7 +6321,10 @@ fn duplication_retains_recursive_and_move_guards() {
 }
 
 // Régressions des contrôles de stabilité source et des préconditions de restauration.
+mod chaos;
 mod integrity;
+mod large_batches;
+mod review;
 
 #[test]
 /// Le plafond fourni à l’ajout est figé par lot ; le débit global et les lots précédents restent indépendants.
@@ -7138,7 +7160,7 @@ fn simulation_conflict_policies_match_actual_plans() {
     let renamed = simulate_test(&engine, &fixture, args("rename")).unwrap();
     assert_eq!(
         renamed["rows"][0]["destination"],
-        json!(fixture.0.join("dest/one (copie 1).txt"))
+        json!(fixture.0.join("dest/one (1).txt"))
     );
     let old = std::time::SystemTime::UNIX_EPOCH + Duration::from_secs(1000);
     fs::File::open(&source)
@@ -7331,7 +7353,9 @@ fn simulation_retained_backups_are_reported_separately_from_pending_allocations(
 }
 
 #[test]
-fn simulation_hardlinks_cannot_be_announced_as_fast_moves() {
+/// La simulation applique la règle du lot réel : un dossier entier est renommé même s’il contient
+/// un lien physique, mais un fichier lié sélectionné seul garde la copie classique.
+fn simulation_of_hardlinks_matches_the_real_move() {
     let fixture = Fixture::local();
     let engine = Engine::new();
     fs::hard_link(
@@ -7339,13 +7363,32 @@ fn simulation_hardlinks_cannot_be_announced_as_fast_moves() {
         fixture.0.join("other-link"),
     )
     .unwrap();
-    let plan = simulate_test(&engine, &fixture, json!({"mode":"move"})).unwrap();
-    assert!(plan["rows"]
-        .as_array()
-        .unwrap()
-        .iter()
-        .all(|r| r["fast_move"] == false));
-    assert!(plan["volumes"][0]["required"].as_u64().unwrap() > 0);
+    let file = fixture.0.join("source/sub/été\n.txt");
+    for (source, fast) in [(file, false), (fixture.0.join("source"), true)] {
+        let plan =
+            simulate_test(&engine, &fixture, json!({"mode":"move","sources":[source]})).unwrap();
+        for row in plan["rows"].as_array().unwrap() {
+            assert_eq!(row["fast_move"], fast, "{row}");
+        }
+        let id = engine.request(&json!({"command":"enqueue","mode":"move","prepare_only":true,"sources":[source],"destination":fixture.0.join("dest")}).to_string()).unwrap()["id"].clone();
+        let state = wait(&engine, |s| {
+            s["jobs"]
+                .as_array()
+                .unwrap()
+                .iter()
+                .any(|job| job["id"] == id && job["state"] == "waiting")
+        });
+        let job = state["jobs"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .find(|job| job["id"] == id)
+            .unwrap();
+        assert_eq!(job["fast_move"], fast);
+        engine
+            .request(&json!({"command":"cancel","ids":[id]}).to_string())
+            .unwrap();
+    }
     engine.request(r#"{"command":"shutdown"}"#).unwrap();
 }
 
@@ -7727,6 +7770,7 @@ fn directory_aggregation_matches_reference_for_unordered_branches() {
                     TransferState::Done,
                     TransferState::Skipped,
                     TransferState::Cancelled,
+                    TransferState::Undone,
                 ]
                 .contains(s)
             }) {
@@ -7778,7 +7822,7 @@ fn directory_aggregation_matches_reference_for_unordered_branches() {
         }
         let mut expected = actual.clone();
         reference(&mut expected);
-        finish_directories(&mut actual);
+        directories::finish(&mut actual);
         assert_eq!(
             actual.entries.iter().map(|e| e.state).collect::<Vec<_>>(),
             expected.entries.iter().map(|e| e.state).collect::<Vec<_>>(),
@@ -7821,7 +7865,7 @@ fn directory_aggregation_matches_reference_for_unordered_branches() {
             }
             let mut expected = actual.clone();
             reference(&mut expected);
-            finish_directories(&mut actual);
+            directories::finish(&mut actual);
             assert_eq!(
                 actual.entries.iter().map(|e| e.state).collect::<Vec<_>>(),
                 expected.entries.iter().map(|e| e.state).collect::<Vec<_>>(),
@@ -7916,7 +7960,7 @@ fn benchmark_directory_completion() {
             } else {
                 TransferState::Done
             };
-            finish_directories(std::hint::black_box(&mut job));
+            directories::finish(std::hint::black_box(&mut job));
         }
         println!(
             "directory_completion trial={trial} entries={} steps=200 elapsed_ms={:.3}",
@@ -7941,7 +7985,7 @@ fn directory_index_is_transient_and_release_preserves_job_revision() {
         for entry in &mut job.entries {
             entry.state = TransferState::Running;
         }
-        finish_directories(job);
+        job.finish_directories();
     });
     let revision = {
         let mut state = engine.shared.state.lock().unwrap();
@@ -8490,7 +8534,7 @@ fn entry_deltas_coalesce_counters_and_rates_without_resending_the_manifest() {
             })
             .collect();
     }
-    let full = engine.poll_changes(None, true).unwrap();
+    let full = engine.poll_changes(None, true, false).unwrap();
     let since = full["revision"].as_u64().unwrap();
     engine.progress(id, 507, snapshot::Counter::Copied, 4);
     engine.progress(id, 507, snapshot::Counter::Copied, 7);
@@ -8498,7 +8542,7 @@ fn entry_deltas_coalesce_counters_and_rates_without_resending_the_manifest() {
     engine
         .request(&json!({"command":"set_rate_limit","ids":[id],"bytes_per_second":100}).to_string())
         .unwrap();
-    let delta = engine.poll_changes(Some(since), true).unwrap();
+    let delta = engine.poll_changes(Some(since), true, false).unwrap();
     assert_eq!(delta["jobs"], json!([]));
     assert_eq!(delta["job_patches"].as_array().unwrap().len(), 1);
     assert_eq!(delta["job_patches"][0]["rate_limit"], 100);
@@ -8518,10 +8562,10 @@ fn entry_deltas_coalesce_counters_and_rates_without_resending_the_manifest() {
     );
     let next = delta["revision"].as_u64();
     engine.update(id, |job| job.entries[507].size = 9);
-    let structural = engine.poll_changes(next, true).unwrap();
+    let structural = engine.poll_changes(next, true, false).unwrap();
     assert_eq!(structural["jobs"][0]["entries"][507]["size"], 9);
     assert_eq!(structural["job_patches"], json!([]));
-    let reset = engine.poll_changes(Some(u64::MAX), true).unwrap();
+    let reset = engine.poll_changes(Some(u64::MAX), true, false).unwrap();
     assert_eq!(reset["reset"], true);
     assert_eq!(reset["jobs"][0]["entries"].as_array().unwrap().len(), 1000);
     engine.request(r#"{"command":"shutdown"}"#).unwrap();
@@ -8832,7 +8876,7 @@ fn publication_keeps_modified_hardlinks_after_journal_acknowledgment() {
 }
 
 #[test]
-/// Le nettoyage refuse un reçu dont le type ne correspond plus au temporaire, même à identité numérique égale.
+/// Le nettoyage laisse en place un fichier dont le type ne correspond plus au temporaire, même à identité numérique égale.
 fn staging_cleanup_checks_type_as_well_as_device_and_inode() {
     let f = Fixture::new();
     let path = f.0.join("kept-file");
@@ -8844,7 +8888,8 @@ fn staging_cleanup_checks_type_as_well_as_device_and_inode() {
         staging_stamp: Some(serde_json::from_value(raw).unwrap()),
         ..Default::default()
     };
-    assert!(undo::cleanup_staging(&record).is_err());
+    // Un inconnu ne bloque plus l’historique, mais il n’est jamais supprimé.
+    undo::cleanup_staging(&record).unwrap();
     assert_eq!(fs::read(&path).unwrap(), b"keep");
 }
 
@@ -8968,7 +9013,13 @@ fn restore_preserves_replaced_temporary_before_publication_or_failed_save() {
         let mut replacement = None;
         let result = undo::restore_file(&mut entry, &mut |e| {
             if replacement.is_none() {
-                if let Some(path) = e.undo.as_ref().and_then(|r| r.restore_staging.clone()) {
+                let staged = e
+                    .undo
+                    .as_ref()
+                    .and_then(|r| r.restore_staging.clone())
+                    // Le premier enregistrement précède la copie ; viser celui qui suit son contrôle.
+                    .filter(|path| fs::read(path).unwrap() == contents);
+                if let Some(path) = staged {
                     if replace {
                         fs::rename(&path, path.with_file_name("original-staging")).unwrap();
                     }
@@ -9353,7 +9404,7 @@ fn review_retry_resets_only_selected_attempt_metadata() {
     });
     job.state = TransferState::Cancelled;
     job.retry_entries = Some(vec![index]);
-    engine.update(1, |current| *current = job.clone());
+    engine.update(1, |current| *current = job.clone().into());
     engine.prepare_retry(&mut job).unwrap();
     let entry = &job.entries[index];
     let observed = json!({"interrupted":entry.interrupted,"checking":entry.resume_checking,"checked":entry.resume_checked,"from":entry.resumed_from,"properties":entry.properties});
@@ -9373,11 +9424,11 @@ fn resolve_without_index_requires_a_pending_conflict() {
     engine.request(&json!({"command":"enqueue","prepare_only":true,"sources":[fixture.0.join("source")],"destination":fixture.0.join("dest")}).to_string()).unwrap();
     wait(&engine, |s| s["jobs"][0]["state"] == "waiting");
     let result = engine.request(r#"{"command":"resolve","id":1,"action":"replace","all":true}"#);
-    let (policy, resolution) = {
+    let (policy, resolutions) = {
         let state = engine.shared.state.lock().unwrap();
         (
             state.jobs[0].policy.clone(),
-            state.jobs[0].resolution.clone(),
+            state.jobs[0].resolutions.clone(),
         )
     };
     engine.request(r#"{"command":"shutdown"}"#).unwrap();
@@ -9386,7 +9437,7 @@ fn resolve_without_index_requires_a_pending_conflict() {
         "A decision without a pending conflict was accepted"
     );
     assert_eq!(policy, "ask");
-    assert!(resolution.is_none());
+    assert!(resolutions.is_empty());
 }
 
 #[test]

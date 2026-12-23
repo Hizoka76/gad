@@ -1,6 +1,7 @@
 """Vérifie les modifications XML réelles du raccourci, uniquement dans un répertoire temporaire."""
 import os
 import io
+import subprocess
 from pathlib import Path
 import sys
 import tempfile
@@ -32,6 +33,15 @@ class DolphinShortcutTest(unittest.TestCase):
 
     def actions(self):
         return {node.getAttribute("name"): node for node in minidom.parse(str(self.path)).getElementsByTagName("Action")}
+
+    def test_command_reports_malformed_dolphin_file_without_traceback(self):
+        self.write("<gui")
+        script = Path(shortcut.__file__)
+        result = subprocess.run([sys.executable, str(script), "--enable-ctrl-v"], capture_output=True, text=True)
+        self.assertEqual(result.returncode, 1)
+        self.assertTrue(result.stderr.strip())
+        self.assertNotIn("Traceback", result.stderr)
+        self.assertEqual(self.path.read_text(), "<gui")
 
     def test_atomic_writers_use_separate_temporary_files(self):
         self.write('initial')

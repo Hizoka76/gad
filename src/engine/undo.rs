@@ -7,6 +7,15 @@ use serde::{Deserialize, Serialize};
 use std::os::unix::fs::{DirBuilderExt, PermissionsExt};
 use std::time::{Duration, SystemTime};
 
+fn system_time(seconds: i64, nanos: i64) -> Option<SystemTime> {
+    if seconds >= 0 {
+        SystemTime::UNIX_EPOCH.checked_add(Duration::new(seconds as u64, nanos as u32))
+    } else {
+        SystemTime::UNIX_EPOCH
+            .checked_sub(Duration::from_secs(seconds.unsigned_abs()))
+            .and_then(|t| t.checked_add(Duration::from_nanos(nanos as u64)))
+    }
+}
 #[derive(Clone, Debug, Serialize, Deserialize)]
 /// Empreinte d’un chemin : identité de fichier et métadonnées utiles aux contrôles de restauration.
 pub(super) struct Stamp {
@@ -114,28 +123,51 @@ impl Stamp {
     }
     /// Vérifie le périphérique d’un parent existant pour ne pas restaurer dans
     /// le point de montage vide d’un volume qui aurait disparu.
-    fn volume(&self, path: &Path) -> Result<(), String> {
+    pub(super) fn volume(&self, path: &Path) -> Result<(), String> {
         let mut parent = path.parent();
         while let Some(p) = parent {
             match fs::symlink_metadata(p) {
                 Ok(meta) => {
                     if !meta.is_dir() || meta.file_type().is_symlink() {
-                        return Err(format!(
-                            "Dossier déplacé ou remplacé, conservé : {}",
-                            p.display()
-                        ));
+                        return Err(format!("Folder moved or replaced, kept: {}", p.display()));
                     }
                     return if meta.dev() == self.dev {
                         Ok(())
                     } else {
-                        Err(format!("Le volume d’origine n’est pas disponible au chemin {}. Remontez le volume avant de restaurer",p.display()))
+                        Err(format!("The original volume is not available at {}. Mount it again before restoring",p.display()))
                     };
                 }
                 Err(error) if error.kind() == std::io::ErrorKind::NotFound => parent = p.parent(),
                 Err(error) => return Err(error.to_string()),
             }
         }
-        Err("Volume du transfert introuvable".into())
+        Err("Transfer volume not found".into())
+    }
+    /// Une source vidée par son déplacement garde la date qu’elle avait avant.
+    pub(super) fn with_date(mut self, date: Option<(i64, i64)>) -> Self {
+        if let Some((seconds, nanos)) = date {
+            (self.seconds, self.nanos) = (seconds, nanos);
+        }
+        self
+    }
+    /// Date un dossier créé par Gad, s’il est encore à sa place. L’échec ne concerne que cette date.
+    pub(super) fn date_directory(&self, path: &Path, (seconds, nanos): (i64, i64)) {
+        let Some(time) = system_time(seconds, nanos) else {
+            return;
+        };
+        // O_DIRECTORY | O_NOFOLLOW : ne jamais dater un remplaçant ni la cible d’un lien.
+        let opened = OpenOptions::new()
+            .read(true)
+            .custom_flags(0x10000 | 0x20000)
+            .open(path);
+        if let Ok(folder) = opened {
+            if folder
+                .metadata()
+                .is_ok_and(|meta| self.owns_metadata(&meta))
+            {
+                let _ = folder.set_times(fs::FileTimes::new().set_modified(time));
+            }
+        }
     }
     /// Rétablit les permissions et la date prises en charge, hors liens symboliques.
     fn metadata(&self, path: &Path, owner: &Stamp) -> Result<(), String> {
@@ -171,14 +203,7 @@ impl Stamp {
                 Err(changed())
             };
         }
-        let time = if self.seconds >= 0 {
-            SystemTime::UNIX_EPOCH
-                .checked_add(Duration::new(self.seconds as u64, self.nanos as u32))
-        } else {
-            SystemTime::UNIX_EPOCH
-                .checked_sub(Duration::from_secs(self.seconds.unsigned_abs()))
-                .and_then(|t| t.checked_add(Duration::from_nanos(self.nanos as u64)))
-        };
+        let time = system_time(self.seconds, self.nanos);
         // Une répétition après le dernier chmod peut retrouver un fichier devenu illisible.
         // Si toutes les propriétés sont déjà appliquées, aucun accès en lecture n’est nécessaire.
         let current = file.metadata().map_err(|e| e.to_string())?;
@@ -264,6 +289,9 @@ pub(super) struct Record {
     /// Empreinte de la source préparée ou publiée par une restauration.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub restored_source: Option<Stamp>,
+    /// Date de la source d’un dossier créé par Gad, appliquée quand son contenu est en place.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub folder_date: Option<(i64, i64)>,
     /// Emplacement privé de la source en cours de restauration.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub restore_staging: Option<PathBuf>,
@@ -317,14 +345,14 @@ fn own(path: &Path, stamp: &Stamp) -> Result<(), String> {
         Ok(())
     } else {
         Err(format!(
-            "Élément modifié ou remplacé, conservé : {}",
+            "Item modified or replaced, kept: {}",
             path.display()
         ))
     }
 }
 /// Rend durable le changement de nom dans le répertoire parent.
 fn sync_parent(path: &Path) -> Result<(), String> {
-    sync_directory(path.parent().ok_or("Parent absent")?).map_err(|e| e.to_string())
+    sync_directory(path.parent().ok_or("Missing parent")?).map_err(|e| e.to_string())
 }
 /// Met à jour la copie locale du journal puis appelle la sauvegarde fournie.
 fn persist(
@@ -336,9 +364,17 @@ fn persist(
     save(entry)
 }
 /// Réserve un dossier privé avec un nom unique et des permissions 0700.
+/// Le nom ne resservira pas : un dossier oublié par un arrêt brutal ne doit jamais être
+/// confondu avec le temporaire, déjà publié, d’une autre ligne de l’historique.
 pub(super) fn private_directory(parent: &Path, prefix: &str) -> Result<PathBuf, String> {
-    for n in 0..1000 {
-        let path = parent.join(format!(".gad-{prefix}-{}-{n}", std::process::id()));
+    static NEXT: std::sync::OnceLock<std::sync::atomic::AtomicU64> = std::sync::OnceLock::new();
+    let next = NEXT.get_or_init(|| {
+        let now = std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH);
+        std::sync::atomic::AtomicU64::new(now.map_or(0, |now| now.as_nanos() as u64))
+    });
+    for _ in 0..1000 {
+        let n = next.fetch_add(1, std::sync::atomic::Ordering::Relaxed);
+        let path = parent.join(format!(".gad-{prefix}-{}-{n:x}", std::process::id()));
         match fs::DirBuilder::new().mode(0o700).create(&path) {
             Ok(()) => return Ok(path),
             Err(e) if e.kind() == std::io::ErrorKind::AlreadyExists => (),
@@ -361,13 +397,13 @@ pub(super) fn check_output(entry: &Entry, r: &Record) -> Result<bool, String> {
             if r.rename_move && r.digest.is_none() && entry.kind == "file" {
                 let meta = fs::symlink_metadata(&entry.destination).map_err(|e| e.to_string())?;
                 if r.rename_ctime != Some((meta.ctime(), meta.ctime_nsec())) {
-                    return Err(format!("Résultat rapide modifié ou renommage interrompu avant validation du journal, conservé : {}", entry.destination.display()));
+                    return Err(format!("Fast-move result modified, or rename interrupted before the journal was saved; kept: {}", entry.destination.display()));
                 }
             }
             if let Some(digest) = &r.digest {
                 if md5_file(&entry.destination, None, |_| Ok(()))? != *digest {
                     return Err(format!(
-                        "Contenu modifié, conservé : {}",
+                        "Contents modified, kept: {}",
                         entry.destination.display()
                     ));
                 }
@@ -387,7 +423,7 @@ pub(super) fn check_output(entry: &Entry, r: &Record) -> Result<bool, String> {
         return Ok(false);
     }
     Err(format!(
-        "Destination modifiée depuis le transfert, conservée : {}",
+        "Destination modified since the transfer, kept: {}",
         entry.destination.display()
     ))
 }
@@ -398,7 +434,7 @@ fn check_backup_file(backup: &Path, record: &Record) -> Result<(), String> {
         record
             .original
             .as_ref()
-            .ok_or("Journal de remplacement incomplet")?,
+            .ok_or("Incomplete replacement journal")?,
     )?;
     if let Some(expected) = record.backup_ctime {
         let meta = fs::symlink_metadata(backup).map_err(|error| error.to_string())?;
@@ -428,7 +464,7 @@ fn check_backup(entry: &Entry, r: &Record) -> Result<(), String> {
             .is_some_and(|stamp| stamp.matches(&entry.destination))
         {
             return Err(format!(
-                "Sauvegarde du fichier remplacé absente ; destination conservée : {}",
+                "Backup of the replaced file is missing; destination kept: {}",
                 backup.display()
             ));
         }
@@ -454,7 +490,7 @@ fn check_parents(path: &Path) -> Result<(), String> {
         match fs::symlink_metadata(directory) {
             Ok(meta) if !meta.is_dir() || meta.file_type().is_symlink() => {
                 return Err(format!(
-                    "Dossier déplacé ou remplacé, conservé : {}",
+                    "Folder moved or replaced, kept: {}",
                     directory.display()
                 ));
             }
@@ -496,7 +532,7 @@ fn restored_directory_owner<'a>(entry: &Entry, record: &'a Record) -> Result<&'a
         })
         .ok_or_else(|| {
             format!(
-                "Dossier source recréé par une autre action : {}",
+                "Source folder recreated by another action: {}",
                 entry.source.display()
             )
         })
@@ -535,7 +571,7 @@ pub(super) fn preflight(entry: &Entry) -> Result<(), String> {
             .is_some_and(|s| s.matches(&entry.source))
     {
         return Err(format!(
-            "La source a été recréée ou modifiée, conservée : {}",
+            "The source was recreated or modified, kept: {}",
             entry.source.display()
         ));
     }
@@ -565,7 +601,7 @@ pub(super) fn restore_directory(
             return Ok(());
         }
         return Err(format!(
-            "Dossier source recréé par une autre action : {}",
+            "Source folder recreated by another action: {}",
             entry.source.display()
         ));
     }
@@ -574,12 +610,25 @@ pub(super) fn restore_directory(
     }
     cleanup_staging(&r)?;
     safe_parents(&entry.source)?;
-    let temp = private_directory(entry.source.parent().ok_or("Parent absent")?, "restore-dir")?;
+    let temp = private_directory(
+        entry.source.parent().ok_or("Missing parent")?,
+        "restore-dir",
+    )?;
     let stamp = Stamp::read(&temp)?;
     let cleanup = Temp::new(temp.clone(), stamp.clone());
+    // Ce nouveau dossier devient la source du lot : la suite du déplacement doit le reconnaître.
+    entry.identity = (stamp.dev, stamp.ino);
     r.restore_staging = Some(temp.clone());
     r.restored_source = Some(stamp);
     persist(entry, &r, save)?;
+    // Un dossier fusionné dans un dossier existant n’a pas créé ce dernier : ses étiquettes sont étrangères.
+    if r.result.is_some() {
+        if let (Ok(kept), Ok(restored)) =
+            (fs::File::open(&entry.destination), fs::File::open(&temp))
+        {
+            properties::copy_user_attributes(&kept, &restored);
+        }
+    }
     cleanup.check()?;
     let source = entry.source.clone();
     publish_new_with(&temp, &source, |meta| {
@@ -631,7 +680,7 @@ pub(super) fn restore_file(
     if r.source_removed && !exists(&entry.source) {
         if !output {
             return Err(format!(
-                "La copie à remettre à sa source est absente : {}",
+                "The copy to move back to its source is missing: {}",
                 entry.destination.display()
             ));
         }
@@ -643,9 +692,8 @@ pub(super) fn restore_file(
             r.restored_source = r.result.clone();
             persist(entry, &r, save)?;
             check_output(entry, &r)?;
-            fast_move::rename_local(&entry.destination, &entry.source).map_err(|error| {
-                format!("Retour par renommage impossible ; résultat conservé : {error}")
-            })?;
+            fast_move::rename_local(&entry.destination, &entry.source)
+                .map_err(|error| format!("Moving back failed; result kept: {error}"))?;
             sync_parent(&entry.source)?;
             sync_parent(&entry.destination)?;
             output = false;
@@ -653,7 +701,7 @@ pub(super) fn restore_file(
             cleanup_staging(&r)?;
             safe_parents(&entry.source)?;
             let dir = private_directory(
-                entry.source.parent().ok_or("Parent source absent")?,
+                entry.source.parent().ok_or("Source parent missing")?,
                 "restore",
             )?;
             let _directory_cleanup = Temp::new(dir.clone(), Stamp::read(&dir)?);
@@ -686,7 +734,13 @@ pub(super) fn restore_file(
                             &output.metadata().map_err(|e| e.to_string())?,
                         )?,
                     );
+                    // Journaliser avant de copier : un arrêt brutal pendant un gros fichier laisserait
+                    // sinon une copie cachée que plus rien ne saurait retirer.
+                    r.restore_staging = Some(temp.clone());
+                    r.restored_source = Some(cleanup.stamp.clone());
+                    persist(entry, &r, save)?;
                     std::io::copy(&mut input, &mut output).map_err(|e| e.to_string())?;
+                    properties::copy_user_attributes(&input, &output);
                     cleanup.check()?;
                     if let Some(digest) = &r.digest {
                         if md5_file(&temp, None, |_| Ok(()))? != *digest {
@@ -714,7 +768,7 @@ pub(super) fn restore_file(
                         Some(Stamp::from_metadata(&source, meta).map_err(std::io::Error::other)?);
                     persist(entry, &r, save).map_err(std::io::Error::other)
                 })
-                .map_err(|e| format!("Source existante conservée : {e}"))?;
+                .map_err(|e| format!("Existing source kept: {e}"))?;
                 sync_parent(&entry.source)
             })();
             prepared?;
@@ -730,10 +784,7 @@ pub(super) fn restore_file(
             .as_ref()
             .is_some_and(|s| s.matches(&entry.source))
     {
-        return Err(format!(
-            "Original non restauré : {}",
-            entry.source.display()
-        ));
+        return Err(format!("Original not restored: {}", entry.source.display()));
     }
     // La copie de retour et sa sauvegarde du journal ont pu prendre du temps : revalider
     // les deux fichiers conservés avant de supprimer le seul résultat encore valide.
@@ -752,7 +803,7 @@ pub(super) fn restore_file(
         if exists(&backup) {
             own(
                 &backup,
-                r.original.as_ref().ok_or("Sauvegarde sans empreinte")?,
+                r.original.as_ref().ok_or("Backup has no fingerprint")?,
             )?;
             let destination = entry.destination.clone();
             publish_new_with(&backup, &destination, |meta| {
@@ -760,7 +811,7 @@ pub(super) fn restore_file(
                     Some(Stamp::from_metadata(&destination, meta).map_err(std::io::Error::other)?);
                 persist(entry, &r, save).map_err(std::io::Error::other)
             })
-            .map_err(|e| format!("Sauvegarde conservée ; restauration impossible : {e}"))?;
+            .map_err(|e| format!("Backup kept; restoration failed: {e}"))?;
             sync_parent(&entry.destination)?;
         }
         if let Some(parent) = backup.parent() {
@@ -798,9 +849,8 @@ pub(super) fn finish_directory(
         if exists(&entry.destination) {
             safe_parents(&entry.destination)?;
             own(&entry.destination, result)?;
-            fs::remove_dir(&entry.destination).map_err(|e| {
-                format!("Dossier conservé (il contient peut-être de nouveaux fichiers) : {e}")
-            })?;
+            fs::remove_dir(&entry.destination)
+                .map_err(|e| format!("Folder kept (it may contain new files): {e}"))?;
         }
     }
     if r.source_dir_removed {
@@ -828,7 +878,9 @@ pub(super) fn cleanup_staging(r: &Record) -> Result<(), String> {
                 // Partial data may have changed its size, but the inode must still be ours.
                 let now = Stamp::read(path)?;
                 if now.dev != stamp.dev || now.ino != stamp.ino || now.kind != stamp.kind {
-                    return Err("Temporary file replaced; kept".into());
+                    // Le nôtre n’existe plus : laisser cet inconnu en place, sans bloquer
+                    // la restauration ni l’effacement de l’historique.
+                    continue;
                 }
                 if now.kind == "directory" {
                     fs::remove_dir(path)
@@ -861,7 +913,16 @@ pub(super) fn discard(entry: &Entry) -> Result<(), String> {
                 stamp.volume(backup)?;
             }
             check_backup_file(backup, r)?;
-            fs::remove_file(backup).map_err(|e| e.to_string())?;
+            // Un arrêt entre la mise à l’écart de l’ancien fichier et la publication du nouveau
+            // laisse cette sauvegarde comme seul exemplaire : la remettre en place.
+            if entry.state != TransferState::Done && !exists(&entry.destination) {
+                publish_new_with(backup, &entry.destination, |_| Ok(())).map_err(|error| {
+                    format!("The previous file could not be put back, backup kept: {error}")
+                })?;
+                sync_parent(&entry.destination)?;
+            } else {
+                fs::remove_file(backup).map_err(|e| e.to_string())?;
+            }
         }
         if let Some(parent) = backup.parent() {
             let _ = fs::remove_dir(parent);
